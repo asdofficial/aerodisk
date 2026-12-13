@@ -502,3 +502,16 @@ pub struct AppInfo {
     pub target_os: String,
     pub target_arch: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateCheckResult {
+    pub current_version: String,
+    pub latest_version: String,
+    pub update_available: bool,
+    pub release_url: String,
+    pub download_url: Option<String>,
+    pub published_at: Option<String>,
+    pub release_notes: Option<String>,
+    pub checked_at: String,
+}

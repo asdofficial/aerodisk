@@ -5,6 +5,11 @@ All notable changes to **AeroDisk** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-14
+
+### Added
+- **Check for Updates in About**: Added manual opt-in GitHub Releases update checker (`check_for_updates`) with `VERSION.txt` fallback, version comparison, release notes preview, and verified download link.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

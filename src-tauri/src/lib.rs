@@ -9,6 +9,7 @@ pub mod ipc;
 pub mod safety;
 pub mod scanner;
 pub mod settings;
+pub mod updater;
 pub mod windows_integration;
 
 use std::collections::{HashMap, VecDeque};
@@ -32,7 +33,7 @@ use crate::ipc::{
     CreateCleanupPlanRequest, DetectionReport, DriveInfo, ExecuteCleanupRequest, IpcError,
     LargestItemsQuery, NodeChildrenQuery, NodeChildrenResponse, NodeKind, ScanCompletedEvent,
     ScanErrorsPage, ScanProgressEvent, ScanStartedResponse, ScanStatus, ScanSummary,
-    StartScanRequest, TreemapResponse,
+    StartScanRequest, TreemapResponse, UpdateCheckResult,
 };
 use crate::scanner::{FilesystemScanner, ProgressCallback, StandardFilesystemScanner};
 
@@ -399,6 +400,11 @@ fn open_external_url(url: String) -> Result<(), IpcError> {
     windows_integration::open_external_url(&url)
 }
 
+#[tauri::command]
+fn check_for_updates() -> Result<UpdateCheckResult, IpcError> {
+    updater::check_for_updates()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -426,6 +432,7 @@ pub fn run() {
             open_containing_folder,
             get_app_info,
             open_external_url,
+            check_for_updates,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AeroDisk");

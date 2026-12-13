@@ -1,6 +1,6 @@
 [package]
 name = "aerodisk"
-version = "1.0.0"
+version = "1.0.1"
 description = "AeroDisk — Intelligent Windows Disk Analyzer & Safe Storage Manager"
 authors = ["asdofficial"]
 license = "MIT"
@@ -26,6 +26,7 @@ uuid = { version = "1", features = ["v4"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 trash = "5"
 sha2 = "0.10"
+ureq = { version = "2", default-features = false, features = ["native-tls", "json"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [

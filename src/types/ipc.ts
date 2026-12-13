@@ -355,3 +355,14 @@ export interface AuditLogEntry {
   verifiedReclaimedBytes: number;
   summary: string;
 }
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseUrl: string;
+  downloadUrl: string | null;
+  publishedAt: string | null;
+  releaseNotes: string | null;
+  checkedAt: string;
+}

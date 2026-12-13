@@ -44,9 +44,9 @@
 2. Run `AeroDisk.exe` as a standard Windows user.
 3. Select a drive or folder and click **Scan**.
 
-**Verification (`v1.0.0`):**
-- **File:** `AeroDisk.exe` (`25,326,913` bytes / `24.15 MB`)
-- **SHA-256:** `6777aa0fac69a8acf3a4ec1c736e23d7989d392313b044479def34ce880b2bfa`
+**Verification (`v1.0.1`):**
+- **File:** `AeroDisk.exe` (`25,836,619` bytes / `24.64 MB`)
+- **SHA-256:** `134d71ce5d21fd51bc5ae97dfbc19338f0cddafb9fa05e7162d5ec511a838b52`
 
 ---
 

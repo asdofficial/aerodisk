@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
+  AlertCircle,
   BookOpen,
   Bug,
+  CheckCircle2,
   Copy,
+  Download,
   ExternalLink,
   GitBranch,
   History,
   Lock,
   Package,
+  RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
 
@@ -26,7 +30,7 @@ import {
 } from '@/constants/appMeta';
 import { ipcClient } from '@/services/ipc';
 import { useAppStore } from '@/store/useAppStore';
-import type { AppInfo } from '@/types/ipc';
+import type { AppInfo, UpdateCheckResult } from '@/types/ipc';
 
 const LINKS = [
   {
@@ -64,6 +68,9 @@ const LINKS = [
 export function AboutView() {
   const showToast = useAppStore((s) => s.showToast);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateResult, setUpdateResult] = useState<UpdateCheckResult | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   useEffect(() => {
     void ipcClient.getAppInfo().then(setAppInfo).catch(() => {});
@@ -87,6 +94,19 @@ export function AboutView() {
       await ipcClient.openExternalUrl(url);
     } catch {
       showToast('Could not open link');
+    }
+  };
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    setUpdateError(null);
+    try {
+      const res = await ipcClient.checkForUpdates();
+      setUpdateResult(res);
+    } catch {
+      setUpdateError('Could not check for updates right now. Check your connection and try again.');
+    } finally {
+      setCheckingUpdate(false);
     }
   };
 
@@ -124,6 +144,77 @@ export function AboutView() {
           <Copy className="w-3.5 h-3.5" />
           Copy System Info
         </button>
+      </section>
+
+      {/* Software Updates */}
+      <section className="surface-card rounded-xl p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Software Updates
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              AeroDisk only checks GitHub Releases when you ask.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={checkingUpdate}
+            onClick={() => void handleCheckUpdates()}
+            className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+            {checkingUpdate ? 'Checking…' : 'Check for Updates'}
+          </button>
+        </div>
+
+        {updateError && (
+          <div className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-700 dark:text-red-300 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{updateError}</span>
+          </div>
+        )}
+
+        {updateResult && !updateResult.updateAvailable && (
+          <div className="rounded-lg surface-recessed p-3 text-xs flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>You&apos;re up to date (v{updateResult.currentVersion}).</span>
+          </div>
+        )}
+
+        {updateResult && updateResult.updateAvailable && (
+          <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-blue-900 dark:text-blue-200">
+                AeroDisk v{updateResult.latestVersion} is available
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void openLink(updateResult.releaseUrl)}
+                  className="h-7 px-2.5 rounded-md border border-blue-600/30 text-[11px] font-medium text-blue-800 dark:text-blue-200 hover:bg-blue-500/10 cursor-pointer"
+                >
+                  Release Notes
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openLink(updateResult.downloadUrl ?? updateResult.releaseUrl)
+                  }
+                  className="h-7 px-3 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  Download Update
+                </button>
+              </div>
+            </div>
+            {updateResult.releaseNotes && (
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-line">
+                {updateResult.releaseNotes}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* GitHub & Support Links */}

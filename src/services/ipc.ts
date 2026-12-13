@@ -15,11 +15,13 @@ import {
   APP_LICENSE,
   APP_NAME,
   APP_VERSION,
+  GITHUB_RELEASES_URL,
   GITHUB_REPO_URL,
 } from '@/constants/appMeta';
 import type {
   AppInfo,
   AppSettings,
+  UpdateCheckResult,
   AuditLogEntry,
   CancelScanResponse,
   CleanupExecutionReport,
@@ -293,6 +295,22 @@ export const ipcClient = {
     if (typeof window !== 'undefined') {
       window.open(url, '_blank', 'noopener,noreferrer');
     }
+  },
+
+  async checkForUpdates(): Promise<UpdateCheckResult> {
+    if (isTauriRuntime()) {
+      return invoke<UpdateCheckResult>('check_for_updates');
+    }
+    return {
+      currentVersion: APP_VERSION,
+      latestVersion: APP_VERSION,
+      updateAvailable: false,
+      releaseUrl: GITHUB_RELEASES_URL,
+      downloadUrl: null,
+      publishedAt: null,
+      releaseNotes: null,
+      checkedAt: new Date().toISOString(),
+    };
   },
 
   async subscribeScanEvents(handlers: {
