@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Build Native Windows Executable
+        run: npm run tauri build -- --no-bundle
+
+      - name: Package Release Artifacts & Checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "src-tauri/target/release/aerodisk.exe" "release-assets/AeroDisk.exe"
+          $hash = (Get-FileHash "release-assets/AeroDisk.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  AeroDisk.exe" | Out-File -Encoding ascii "release-assets/SHA256SUMS.txt"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release-assets/AeroDisk.exe
+            release-assets/SHA256SUMS.txt
+          generate_release_notes: true

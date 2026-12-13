@@ -1,0 +1,55 @@
+{
+  "id": "aerodisk",
+  "name": "AeroDisk",
+  "tagline": "Fast, safe storage analyzer for Windows",
+  "version": "1.0.0",
+  "releaseDate": "2026-12-14",
+  "license": "MIT",
+  "repository": "https://github.com/asdofficial/aerodisk",
+  "download": {
+    "filename": "AeroDisk.exe",
+    "url": "https://github.com/asdofficial/aerodisk/releases/latest/download/AeroDisk.exe",
+    "releasePage": "https://github.com/asdofficial/aerodisk/releases/tag/v1.0.0",
+    "sizeBytes": 25326913,
+    "sizeDisplay": "24.15 MB",
+    "sha256": "6777aa0fac69a8acf3a4ec1c736e23d7989d392313b044479def34ce880b2bfa",
+    "portable": true
+  },
+  "endpoints": {
+    "versionCheck": "https://raw.githubusercontent.com/asdofficial/aerodisk/main/VERSION.txt",
+    "manifest": "https://raw.githubusercontent.com/asdofficial/aerodisk/main/docs/product.json",
+    "readme": "https://raw.githubusercontent.com/asdofficial/aerodisk/main/README.md",
+    "changelog": "https://raw.githubusercontent.com/asdofficial/aerodisk/main/CHANGELOG.md",
+    "latestReleaseApi": "https://api.github.com/repos/asdofficial/aerodisk/releases/latest"
+  },
+  "requirements": {
+    "os": "Windows 10 / Windows 11 (64-bit)",
+    "runtime": "Microsoft Edge WebView2 (Built-in on Windows 11)",
+    "privileges": "Standard User"
+  },
+  "themes": [
+    {
+      "id": "light",
+      "name": "Light",
+      "previewImage": "https://raw.githubusercontent.com/asdofficial/aerodisk/main/docs/images/preview_light.png"
+    }
+  ],
+  "features": [
+    {
+      "title": "Native Deep Scan Engine",
+      "description": "Bounded-concurrency Rust scanner with long-path support, reparse-point cycle protection, cloud placeholder non-hydration, and NTFS hard-link deduplication."
+    },
+    {
+      "title": "Storage Breakdown & Treemap",
+      "description": "Proportional storage map with floating tooltips and clear separation between user files, system/protected space, and free space."
+    },
+    {
+      "title": "Virtualized Storage Explorer",
+      "description": "Zero-rescan directory navigation with inline proportional size bars, sorting, extension filtering, and Windows Explorer integration."
+    },
+    {
+      "title": "Safe Cleanup Engine",
+      "description": "Four-tier safety classification, SHA-256 plan checksums, pre-execution disk revalidation, Recycle Bin support, and local SQLite audit logging."
+    }
+  ]
+}
