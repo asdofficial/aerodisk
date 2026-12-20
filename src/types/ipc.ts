@@ -3,6 +3,9 @@ export type NavSection =
   | 'explorer'
   | 'large-files'
   | 'cleanup'
+  | 'security'
+  | 'optimizer'
+  | 'repair'
   | 'history'
   | 'settings'
   | 'about';
@@ -16,7 +19,7 @@ export interface AppInfo {
   targetArch: string;
 }
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'light' | 'dark' | 'telemetry' | 'carbon';
 export type RuntimeMode = 'tauri' | 'browser-preview';
 
 export interface IpcError {
@@ -365,4 +368,269 @@ export interface UpdateCheckResult {
   publishedAt: string | null;
   releaseNotes: string | null;
   checkedAt: string;
+}
+
+export type SecurityRiskLevel = 'high' | 'medium' | 'review' | 'safe';
+
+export type SecurityFindingCategory =
+  | 'cryptominer'
+  | 'masquerade'
+  | 'suspiciousScript'
+  | 'unsignedBackground'
+  | 'persistence';
+
+export type SignatureStatus = 'valid' | 'unsigned' | 'invalid' | 'unknown';
+
+export interface NetworkEndpointDto {
+  remoteAddress: string;
+  remotePort: number;
+  isMiningPort: boolean;
+}
+
+export interface ProcessAuditItem {
+  pid: number;
+  parentPid: number;
+  name: string;
+  path: string | null;
+  commandLine: string | null;
+  memoryBytes: number;
+  cpuSeconds: number;
+  signatureStatus: SignatureStatus;
+  signerName: string | null;
+  riskLevel: SecurityRiskLevel;
+  category: SecurityFindingCategory | null;
+  reasons: string[];
+  whatItMeans: string;
+  recommendedAction: string;
+  remoteEndpoints: NetworkEndpointDto[];
+  sha256: string | null;
+}
+
+export interface PersistenceAuditItem {
+  id: string;
+  source: string;
+  name: string;
+  command: string;
+  targetPath: string | null;
+  signatureStatus: SignatureStatus;
+  riskLevel: SecurityRiskLevel;
+  reasons: string[];
+  whatItMeans: string;
+  recommendedAction: string;
+}
+
+export interface SecurityAuditSummary {
+  totalProcesses: number;
+  flaggedProcesses: number;
+  highRiskCount: number;
+  mediumRiskCount: number;
+  reviewCount: number;
+  totalPersistenceItems: number;
+  flaggedPersistenceCount: number;
+  elevatedAccess: boolean;
+}
+
+export interface SecurityAuditReport {
+  scannedAt: string;
+  durationMs: number;
+  dataOrigin: DataOrigin;
+  summary: SecurityAuditSummary;
+  processes: ProcessAuditItem[];
+  persistence: PersistenceAuditItem[];
+  disclaimer: string;
+}
+
+export type DefenderScanStatus = 'clean' | 'threatDetected' | 'unavailable' | 'error';
+
+export interface DefenderScanResult {
+  path: string;
+  status: DefenderScanStatus;
+  summary: string;
+  scannedAt: string;
+}
+
+export interface FileHashResult {
+  path: string;
+  sha256: string;
+  sizeBytes: number;
+}
+
+export type TweakCategory = 'privacy' | 'memory' | 'cpu' | 'power';
+
+export type TweakRiskTier = 'safeStandard' | 'safeAdmin' | 'conditional' | 'caution';
+
+export type TweakStatus = 'default' | 'optimized' | 'custom' | 'notRecommended' | 'unknown';
+
+export interface SystemEnvironmentInfo {
+  totalRamBytes: number;
+  availableRamBytes: number;
+  ramUsagePercent: number;
+  isLaptop: boolean;
+  isAdmin: boolean;
+  hasVirtualization: boolean;
+  osBuild: string;
+}
+
+export interface SystemTweakItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: TweakCategory;
+  riskTier: TweakRiskTier;
+  requiresAdmin: boolean;
+  requiresRestart: boolean;
+  status: TweakStatus;
+  currentValue: string;
+  defaultValue: string;
+  recommendedValue: string;
+  hasBackup: boolean;
+  blockedReason: string | null;
+  deviceWarning: string | null;
+  whatItDoes: string;
+  whyItHelps: string;
+  warningsAndTradeoffs: string[];
+  technicalTarget: string;
+  revertGuide: string;
+}
+
+export interface ExcludedTweakNote {
+  name: string;
+  commandOrTarget: string;
+  reasonExcluded: string;
+}
+
+export interface SystemOptimizerSnapshot {
+  fetchedAt: string;
+  dataOrigin: DataOrigin;
+  environment: SystemEnvironmentInfo;
+  tweaks: SystemTweakItem[];
+  excludedTweaks: ExcludedTweakNote[];
+}
+
+export interface ApplyTweakRequest {
+  tweakId: string;
+  confirmed: boolean;
+}
+
+export interface TweakActionResult {
+  tweakId: string;
+  action: string;
+  succeeded: boolean;
+  requiresRestart: boolean;
+  message: string;
+  newStatus: TweakStatus;
+  newValue: string;
+}
+
+export type CrashEventCategory = 'bsod' | 'unexpectedShutdown' | 'diskNtfsError';
+
+export interface CrashEventEntry {
+  id: string;
+  timestamp: string;
+  eventId: number;
+  provider: string;
+  category: CrashEventCategory;
+  title: string;
+  message: string;
+  explanation: string;
+}
+
+export interface MinidumpEntry {
+  fileName: string;
+  path: string;
+  sizeBytes: number;
+  modifiedAt: string;
+}
+
+export type RepairActionMode = 'readOnly' | 'safeRepair';
+
+export interface RepairToolSpec {
+  id: string;
+  title: string;
+  subtitle: string;
+  commandPreview: string;
+  mode: RepairActionMode;
+  requiresAdmin: boolean;
+  requiresRestart: boolean;
+  estimatedDuration: string;
+  recommendedOrder: number;
+  whatItDoes: string;
+  whenToUse: string;
+  safetyNotes: string[];
+}
+
+export interface RepairDiagnosticsSnapshot {
+  fetchedAt: string;
+  dataOrigin: DataOrigin;
+  isAdmin: boolean;
+  bsodCount30d: number;
+  unexpectedShutdownCount30d: number;
+  diskErrorCount30d: number;
+  minidumps: MinidumpEntry[];
+  recentEvents: CrashEventEntry[];
+  recommendationTitle: string;
+  recommendationDetail: string;
+  recommendedToolIds: string[];
+  tools: RepairToolSpec[];
+  hardwareHealth: HardwareHealthSnapshot;
+  detectedStopCodes: string[];
+  bsodGuides: BsodStopCodeGuide[];
+}
+
+export interface PhysicalDiskHealthDto {
+  friendlyName: string;
+  mediaType: string;
+  healthStatus: string;
+  operationalStatus: string;
+  sizeBytes: number;
+}
+
+export interface HardwareHealthSnapshot {
+  manufacturer: string;
+  model: string;
+  biosVendor: string;
+  biosVersion: string;
+  biosReleaseDate: string | null;
+  biosAgeYears: number | null;
+  biosKeyHint: string;
+  fastStartupEnabled: boolean | null;
+  batteryPresent: boolean;
+  batteryDesignCapacityMwh: number | null;
+  batteryFullChargeCapacityMwh: number | null;
+  batteryHealthPercent: number | null;
+  disks: PhysicalDiskHealthDto[];
+  warnings: string[];
+}
+
+export type StopCodeLayer =
+  | 'firmwareHardware'
+  | 'driverKernel'
+  | 'storageFilesystem'
+  | 'memoryRam';
+
+export interface BsodStopCodeGuide {
+  codeName: string;
+  hexCode: string;
+  layer: StopCodeLayer;
+  title: string;
+  summary: string;
+  commonCauses: string[];
+  canAeroDiskFix: boolean;
+  steps: string[];
+}
+
+export interface RunRepairActionRequest {
+  actionId: string;
+  confirmed: boolean;
+}
+
+export interface RepairActionResult {
+  actionId: string;
+  succeeded: boolean;
+  exitCode: number;
+  durationMs: number;
+  summary: string;
+  outputLog: string;
+  requiresRestart: boolean;
+  executedAt: string;
 }

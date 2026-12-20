@@ -31,21 +31,23 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Build Native Windows Executable
-        run: npm run tauri build -- --no-bundle
+      - name: Build Native Windows Executable & NSIS Installer
+        run: npm run tauri build -- --bundles nsis
 
       - name: Package Release Artifacts & Checksums
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path release-assets | Out-Null
           Copy-Item "src-tauri/target/release/aerodisk.exe" "release-assets/AeroDisk.exe"
-          $hash = (Get-FileHash "release-assets/AeroDisk.exe" -Algorithm SHA256).Hash.ToLower()
-          "$hash  AeroDisk.exe" | Out-File -Encoding ascii "release-assets/SHA256SUMS.txt"
+          Copy-Item "src-tauri/target/release/bundle/nsis/*-setup.exe" "release-assets/"
+          $lines = Get-ChildItem "release-assets/*.exe" | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          }
+          $lines | Out-File -Encoding ascii "release-assets/SHA256SUMS.txt"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            release-assets/AeroDisk.exe
-            release-assets/SHA256SUMS.txt
+          files: release-assets/*
           generate_release_notes: true

@@ -8,7 +8,10 @@ import { CleanupView } from '@/views/CleanupView';
 import { ExplorerView } from '@/views/ExplorerView';
 import { HistoryView } from '@/views/HistoryView';
 import { LargeFilesView } from '@/views/LargeFilesView';
+import { OptimizerView } from '@/views/OptimizerView';
 import { OverviewView } from '@/views/OverviewView';
+import { RepairView } from '@/views/RepairView';
+import { SecurityView } from '@/views/SecurityView';
 import { SettingsView } from '@/views/SettingsView';
 import { AboutView } from '@/views/AboutView';
 
@@ -33,15 +36,18 @@ export function App() {
   }, [openErrorsDrawer]);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F8FAFC] text-slate-900 dark:bg-[#11151C] dark:text-slate-100">
+    <div className="h-screen w-screen overflow-hidden flex flex-col aero-shell text-slate-900 dark:text-slate-100">
       <TitleBar />
       <div className="flex-1 min-h-0 flex">
         <Sidebar />
-        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto">
+        <main className="flex-1 min-w-0 min-h-0 overflow-y-auto aero-canvas">
           {activeSection === 'overview' && <OverviewView />}
           {activeSection === 'explorer' && <ExplorerView />}
           {activeSection === 'large-files' && <LargeFilesView />}
           {activeSection === 'cleanup' && <CleanupView />}
+          {activeSection === 'security' && <SecurityView />}
+          {activeSection === 'optimizer' && <OptimizerView />}
+          {activeSection === 'repair' && <RepairView />}
           {activeSection === 'history' && <HistoryView />}
           {activeSection === 'settings' && <SettingsView />}
           {activeSection === 'about' && <AboutView />}

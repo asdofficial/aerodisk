@@ -6,8 +6,11 @@ pub mod drives;
 pub mod history;
 pub mod index;
 pub mod ipc;
+pub mod optimizer;
+pub mod repair;
 pub mod safety;
 pub mod scanner;
+pub mod security;
 pub mod settings;
 pub mod updater;
 pub mod windows_integration;
@@ -29,11 +32,14 @@ use crate::drives::{DriveDiscovery, WindowsDriveDiscovery};
 use crate::history::AppDatabase;
 use crate::index::StorageIndex;
 use crate::ipc::{
-    AppInfo, AppSettings, AuditLogEntry, CancelScanResponse, CleanupExecutionReport, CleanupPlan,
-    CreateCleanupPlanRequest, DetectionReport, DriveInfo, ExecuteCleanupRequest, IpcError,
-    LargestItemsQuery, NodeChildrenQuery, NodeChildrenResponse, NodeKind, ScanCompletedEvent,
-    ScanErrorsPage, ScanProgressEvent, ScanStartedResponse, ScanStatus, ScanSummary,
-    StartScanRequest, TreemapResponse, UpdateCheckResult,
+    AppInfo, AppSettings, ApplyTweakRequest, AuditLogEntry, CancelScanResponse,
+    CleanupExecutionReport, CleanupPlan, CreateCleanupPlanRequest, DefenderScanResult,
+    DetectionReport, DriveInfo, ExecuteCleanupRequest, FileHashResult, IpcError,
+    LargestItemsQuery, NodeChildrenQuery, NodeChildrenResponse, NodeKind, RepairActionResult,
+    RepairDiagnosticsSnapshot, RunRepairActionRequest, ScanCompletedEvent, ScanErrorsPage,
+    ScanProgressEvent, ScanStartedResponse, ScanStatus, ScanSummary, SecurityAuditReport,
+    StartScanRequest, SystemOptimizerSnapshot, TreemapResponse, TweakActionResult,
+    UpdateCheckResult,
 };
 use crate::scanner::{FilesystemScanner, ProgressCallback, StandardFilesystemScanner};
 
@@ -405,6 +411,57 @@ fn check_for_updates() -> Result<UpdateCheckResult, IpcError> {
     updater::check_for_updates()
 }
 
+#[tauri::command]
+fn run_security_audit() -> Result<SecurityAuditReport, IpcError> {
+    security::run_security_audit()
+}
+
+#[tauri::command]
+fn scan_file_with_defender(path: String) -> Result<DefenderScanResult, IpcError> {
+    security::scan_file_with_defender(&path)
+}
+
+#[tauri::command]
+fn compute_file_hash(path: String) -> Result<FileHashResult, IpcError> {
+    security::compute_file_hash(&path)
+}
+
+#[tauri::command]
+fn reveal_security_path(path: String) -> Result<(), IpcError> {
+    windows_integration::reveal_in_explorer(&path, &[])
+}
+
+#[tauri::command]
+fn get_system_optimizer_state(state: State<'_, AppState>) -> Result<SystemOptimizerSnapshot, IpcError> {
+    optimizer::get_system_optimizer_state(state.db.as_ref())
+}
+
+#[tauri::command]
+fn apply_system_tweak(
+    state: State<'_, AppState>,
+    request: ApplyTweakRequest,
+) -> Result<TweakActionResult, IpcError> {
+    optimizer::apply_system_tweak(state.db.as_ref(), &request)
+}
+
+#[tauri::command]
+fn restore_system_tweak(
+    state: State<'_, AppState>,
+    tweak_id: String,
+) -> Result<TweakActionResult, IpcError> {
+    optimizer::restore_system_tweak(state.db.as_ref(), &tweak_id)
+}
+
+#[tauri::command]
+fn get_system_repair_diagnostics() -> Result<RepairDiagnosticsSnapshot, IpcError> {
+    repair::get_system_repair_diagnostics()
+}
+
+#[tauri::command]
+fn run_repair_action(request: RunRepairActionRequest) -> Result<RepairActionResult, IpcError> {
+    repair::run_repair_action(&request)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -433,6 +490,15 @@ pub fn run() {
             get_app_info,
             open_external_url,
             check_for_updates,
+            run_security_audit,
+            scan_file_with_defender,
+            compute_file_hash,
+            reveal_security_path,
+            get_system_optimizer_state,
+            apply_system_tweak,
+            restore_system_tweak,
+            get_system_repair_diagnostics,
+            run_repair_action,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AeroDisk");

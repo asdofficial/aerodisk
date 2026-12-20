@@ -12,31 +12,118 @@
   }
 }
 
+:root,
+[data-theme="light"] {
+  --aero-bg-main: #f8fafc;
+  --aero-bg-chrome: #f3f5f8;
+  --aero-bg-card: #ffffff;
+  --aero-bg-recessed: #eef2f6;
+  --aero-border: rgba(15, 23, 42, 0.08);
+  --aero-border-strong: rgba(15, 23, 42, 0.14);
+  --aero-accent: #2563eb;
+  --aero-accent-hover: #1d4ed8;
+  --aero-accent-soft: rgba(37, 99, 235, 0.12);
+  --aero-accent-text: #1d4ed8;
+  --aero-grid-pattern: none;
+}
+
+[data-theme="dark"] {
+  --aero-bg-main: #11151c;
+  --aero-bg-chrome: #0e1117;
+  --aero-bg-card: #161b24;
+  --aero-bg-recessed: #0c0f14;
+  --aero-border: rgba(255, 255, 255, 0.08);
+  --aero-border-strong: rgba(255, 255, 255, 0.14);
+  --aero-accent: #3b82f6;
+  --aero-accent-hover: #2563eb;
+  --aero-accent-soft: rgba(59, 130, 246, 0.16);
+  --aero-accent-text: #60a5fa;
+  --aero-grid-pattern: none;
+}
+
+[data-theme="telemetry"] {
+  --aero-bg-main: #0b0e13;
+  --aero-bg-chrome: #080a0e;
+  --aero-bg-card: #12161e;
+  --aero-bg-recessed: #07090d;
+  --aero-border: #222731;
+  --aero-border-strong: #2f3746;
+  --aero-accent: #10b981;
+  --aero-accent-hover: #059669;
+  --aero-accent-soft: rgba(16, 185, 129, 0.15);
+  --aero-accent-text: #34d399;
+  --aero-grid-pattern: radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px);
+}
+
+[data-theme="carbon"] {
+  --aero-bg-main: #08090b;
+  --aero-bg-chrome: #050608;
+  --aero-bg-card: #111216;
+  --aero-bg-recessed: #060709;
+  --aero-border: #24262e;
+  --aero-border-strong: #343742;
+  --aero-accent: #f59e0b;
+  --aero-accent-hover: #d97706;
+  --aero-accent-soft: rgba(245, 158, 11, 0.15);
+  --aero-accent-text: #fbbf24;
+  --aero-grid-pattern: none;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+.aero-shell {
+  background-color: var(--aero-bg-main);
+}
+
+.aero-chrome {
+  background-color: var(--aero-bg-chrome);
+}
+
+.aero-canvas {
+  background-color: var(--aero-bg-main);
+  background-image: var(--aero-grid-pattern);
+  background-size: 24px 24px;
+}
+
+.aero-border {
+  border-color: var(--aero-border);
+}
+
+.aero-accent-btn {
+  background-color: var(--aero-accent);
+  color: #ffffff;
+}
+
+[data-theme="carbon"] .aero-accent-btn,
+[data-theme="telemetry"] .aero-accent-btn {
+  color: #05130d;
+}
+
+.aero-accent-btn:hover {
+  background-color: var(--aero-accent-hover);
+}
+
+.aero-accent-badge {
+  background-color: var(--aero-accent-soft);
+  color: var(--aero-accent-text);
+}
+
 /* Layered surface elevation */
 .surface-card {
-  background-color: #ffffff;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background-color: var(--aero-bg-card);
+  border: 1px solid var(--aero-border);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .dark .surface-card {
-  background-color: #161b24;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
 .surface-recessed {
-  background-color: #eef2f6;
-  border: 1px solid rgba(15, 23, 42, 0.07);
-}
-
-.dark .surface-recessed {
-  background-color: #0c0f14;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background-color: var(--aero-bg-recessed);
+  border: 1px solid var(--aero-border);
 }
 
 /* Custom subtle WebView2 scrollbars */

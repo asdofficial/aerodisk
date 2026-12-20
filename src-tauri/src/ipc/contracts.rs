@@ -515,3 +515,372 @@ pub struct UpdateCheckResult {
     pub release_notes: Option<String>,
     pub checked_at: String,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SecurityRiskLevel {
+    High,
+    Medium,
+    Review,
+    Safe,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SecurityFindingCategory {
+    Cryptominer,
+    Masquerade,
+    SuspiciousScript,
+    UnsignedBackground,
+    Persistence,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SignatureStatus {
+    Valid,
+    Unsigned,
+    Invalid,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NetworkEndpointDto {
+    pub remote_address: String,
+    pub remote_port: u16,
+    pub is_mining_port: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessAuditItem {
+    pub pid: u32,
+    pub parent_pid: u32,
+    pub name: String,
+    pub path: Option<String>,
+    pub command_line: Option<String>,
+    pub memory_bytes: u64,
+    pub cpu_seconds: f64,
+    pub signature_status: SignatureStatus,
+    pub signer_name: Option<String>,
+    pub risk_level: SecurityRiskLevel,
+    pub category: Option<SecurityFindingCategory>,
+    pub reasons: Vec<String>,
+    pub what_it_means: String,
+    pub recommended_action: String,
+    pub remote_endpoints: Vec<NetworkEndpointDto>,
+    pub sha256: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersistenceAuditItem {
+    pub id: String,
+    pub source: String,
+    pub name: String,
+    pub command: String,
+    pub target_path: Option<String>,
+    pub signature_status: SignatureStatus,
+    pub risk_level: SecurityRiskLevel,
+    pub reasons: Vec<String>,
+    pub what_it_means: String,
+    pub recommended_action: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityAuditSummary {
+    pub total_processes: usize,
+    pub flagged_processes: usize,
+    pub high_risk_count: usize,
+    pub medium_risk_count: usize,
+    pub review_count: usize,
+    pub total_persistence_items: usize,
+    pub flagged_persistence_count: usize,
+    pub elevated_access: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecurityAuditReport {
+    pub scanned_at: String,
+    pub duration_ms: u64,
+    pub data_origin: DataOrigin,
+    pub summary: SecurityAuditSummary,
+    pub processes: Vec<ProcessAuditItem>,
+    pub persistence: Vec<PersistenceAuditItem>,
+    pub disclaimer: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DefenderScanStatus {
+    Clean,
+    ThreatDetected,
+    Unavailable,
+    Error,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DefenderScanResult {
+    pub path: String,
+    pub status: DefenderScanStatus,
+    pub summary: String,
+    pub scanned_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileHashResult {
+    pub path: String,
+    pub sha256: String,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TweakCategory {
+    Privacy,
+    Memory,
+    Cpu,
+    Power,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TweakRiskTier {
+    SafeStandard,
+    SafeAdmin,
+    Conditional,
+    Caution,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TweakStatus {
+    Default,
+    Optimized,
+    Custom,
+    NotRecommended,
+    Unknown,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemEnvironmentInfo {
+    pub total_ram_bytes: u64,
+    pub available_ram_bytes: u64,
+    pub ram_usage_percent: f64,
+    pub is_laptop: bool,
+    pub is_admin: bool,
+    pub has_virtualization: bool,
+    pub os_build: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemTweakItem {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub category: TweakCategory,
+    pub risk_tier: TweakRiskTier,
+    pub requires_admin: bool,
+    pub requires_restart: bool,
+    pub status: TweakStatus,
+    pub current_value: String,
+    pub default_value: String,
+    pub recommended_value: String,
+    pub has_backup: bool,
+    pub blocked_reason: Option<String>,
+    pub device_warning: Option<String>,
+    pub what_it_does: String,
+    pub why_it_helps: String,
+    pub warnings_and_tradeoffs: Vec<String>,
+    pub technical_target: String,
+    pub revert_guide: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExcludedTweakNote {
+    pub name: String,
+    pub command_or_target: String,
+    pub reason_excluded: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemOptimizerSnapshot {
+    pub fetched_at: String,
+    pub data_origin: DataOrigin,
+    pub environment: SystemEnvironmentInfo,
+    pub tweaks: Vec<SystemTweakItem>,
+    pub excluded_tweaks: Vec<ExcludedTweakNote>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplyTweakRequest {
+    pub tweak_id: String,
+    pub confirmed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TweakActionResult {
+    pub tweak_id: String,
+    pub action: String,
+    pub succeeded: bool,
+    pub requires_restart: bool,
+    pub message: String,
+    pub new_status: TweakStatus,
+    pub new_value: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CrashEventCategory {
+    Bsod,
+    UnexpectedShutdown,
+    DiskNtfsError,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CrashEventEntry {
+    pub id: String,
+    pub timestamp: String,
+    pub event_id: u32,
+    pub provider: String,
+    pub category: CrashEventCategory,
+    pub title: String,
+    pub message: String,
+    pub explanation: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MinidumpEntry {
+    pub file_name: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub modified_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RepairActionMode {
+    ReadOnly,
+    SafeRepair,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairToolSpec {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub command_preview: String,
+    pub mode: RepairActionMode,
+    pub requires_admin: bool,
+    pub requires_restart: bool,
+    pub estimated_duration: String,
+    pub recommended_order: u8,
+    pub what_it_does: String,
+    pub when_to_use: String,
+    pub safety_notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairDiagnosticsSnapshot {
+    pub fetched_at: String,
+    pub data_origin: DataOrigin,
+    pub is_admin: bool,
+    pub bsod_count_30d: usize,
+    pub unexpected_shutdown_count_30d: usize,
+    pub disk_error_count_30d: usize,
+    pub minidumps: Vec<MinidumpEntry>,
+    pub recent_events: Vec<CrashEventEntry>,
+    pub recommendation_title: String,
+    pub recommendation_detail: String,
+    pub recommended_tool_ids: Vec<String>,
+    pub tools: Vec<RepairToolSpec>,
+    pub hardware_health: HardwareHealthSnapshot,
+    pub detected_stop_codes: Vec<String>,
+    pub bsod_guides: Vec<BsodStopCodeGuide>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhysicalDiskHealthDto {
+    pub friendly_name: String,
+    pub media_type: String,
+    pub health_status: String,
+    pub operational_status: String,
+    pub size_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HardwareHealthSnapshot {
+    pub manufacturer: String,
+    pub model: String,
+    pub bios_vendor: String,
+    pub bios_version: String,
+    pub bios_release_date: Option<String>,
+    pub bios_age_years: Option<u32>,
+    pub bios_key_hint: String,
+    pub fast_startup_enabled: Option<bool>,
+    pub battery_present: bool,
+    pub battery_design_capacity_mwh: Option<u64>,
+    pub battery_full_charge_capacity_mwh: Option<u64>,
+    pub battery_health_percent: Option<f64>,
+    pub disks: Vec<PhysicalDiskHealthDto>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StopCodeLayer {
+    FirmwareHardware,
+    DriverKernel,
+    StorageFilesystem,
+    MemoryRam,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BsodStopCodeGuide {
+    pub code_name: String,
+    pub hex_code: String,
+    pub layer: StopCodeLayer,
+    pub title: String,
+    pub summary: String,
+    pub common_causes: Vec<String>,
+    pub can_aero_disk_fix: bool,
+    pub steps: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunRepairActionRequest {
+    pub action_id: String,
+    pub confirmed: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RepairActionResult {
+    pub action_id: String,
+    pub succeeded: bool,
+    pub exit_code: i32,
+    pub duration_ms: u64,
+    pub summary: String,
+    pub output_log: String,
+    pub requires_restart: bool,
+    pub executed_at: String,
+}

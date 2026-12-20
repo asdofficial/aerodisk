@@ -66,11 +66,11 @@ export function TitleBar() {
     : 0;
 
   return (
-    <header className="h-10 shrink-0 flex items-center justify-between border-b border-slate-900/[0.08] dark:border-white/[0.07] bg-[#F3F5F8] dark:bg-[#0E1117] select-none">
+    <header className="h-10 shrink-0 flex items-center justify-between border-b aero-border aero-chrome select-none">
       {/* Left Brand Area */}
       <div
         data-tauri-drag-region
-        className="w-60 shrink-0 h-full px-4 flex items-center gap-2.5 border-r border-slate-900/[0.08] dark:border-white/[0.07]"
+        className="w-60 shrink-0 h-full px-4 flex items-center gap-2.5 border-r aero-border"
       >
         <AeroDiskLogo size={20} />
         <span className="text-[13px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">

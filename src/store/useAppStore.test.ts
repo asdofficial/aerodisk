@@ -54,4 +54,18 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().cleanupPlan).toBeNull();
     expect(useAppStore.getState().cleanupReport).toBeNull();
   });
+
+  it('applies telemetry and carbon themes with dark class and light without dark class', () => {
+    useAppStore.getState().setTheme('telemetry');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('telemetry');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    useAppStore.getState().setTheme('carbon');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('carbon');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    useAppStore.getState().setTheme('light');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
 });

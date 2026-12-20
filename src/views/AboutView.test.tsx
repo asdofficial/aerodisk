@@ -9,7 +9,7 @@ describe('AboutView', () => {
   it('displays synchronized version, license, and GitHub links', async () => {
     render(<AboutView />);
 
-    expect(await screen.findByText('v1.0.1')).toBeInTheDocument();
+    expect(await screen.findByText('v1.1.0')).toBeInTheDocument();
     expect(screen.getAllByText(/MIT License/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/GitHub Repository/i)).toBeInTheDocument();
     expect(screen.getByText(/Releases & Updates/i)).toBeInTheDocument();
@@ -30,24 +30,24 @@ describe('AboutView', () => {
   it('checks for updates and shows download action when newer version exists', async () => {
     const user = userEvent.setup();
     const checkSpy = vi.spyOn(ipcClient, 'checkForUpdates').mockResolvedValue({
-      currentVersion: '1.0.1',
-      latestVersion: '1.1.0',
+      currentVersion: '1.1.0',
+      latestVersion: '1.2.0',
       updateAvailable: true,
-      releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.1.0',
-      downloadUrl: 'https://github.com/asdofficial/aerodisk/releases/download/v1.1.0/AeroDisk.exe',
-      publishedAt: '2026-12-15T00:00:00Z',
+      releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.2.0',
+      downloadUrl: 'https://github.com/asdofficial/aerodisk/releases/download/v1.2.0/AeroDisk.exe',
+      publishedAt: '2026-12-21T00:00:00Z',
       releaseNotes: 'Faster scanning',
-      checkedAt: '2026-12-14T02:00:00Z',
+      checkedAt: '2026-12-20T12:00:00Z',
     });
     const openSpy = vi.spyOn(ipcClient, 'openExternalUrl').mockResolvedValue(undefined);
 
     render(<AboutView />);
     await user.click(screen.getByRole('button', { name: /Check for Updates/i }));
 
-    expect(await screen.findByText(/AeroDisk v1\.1\.0 is available/i)).toBeInTheDocument();
+    expect(await screen.findByText(/AeroDisk v1\.2\.0 is available/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Download Update/i }));
     expect(openSpy).toHaveBeenCalledWith(
-      'https://github.com/asdofficial/aerodisk/releases/download/v1.1.0/AeroDisk.exe',
+      'https://github.com/asdofficial/aerodisk/releases/download/v1.2.0/AeroDisk.exe',
     );
 
     checkSpy.mockRestore();

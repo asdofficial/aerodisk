@@ -8,18 +8,23 @@ import type {
   CleanupExecutionReport,
   CleanupMode,
   CleanupPlan,
+  DefenderScanResult,
   DetectionReport,
   DriveInfo,
   NavSection,
+  RepairActionResult,
+  RepairDiagnosticsSnapshot,
   RuntimeMode,
   ScanErrorEntry,
   ScanOptions,
   ScanProgressEvent,
   ScanStatus,
   ScanSummary,
+  SecurityAuditReport,
   SortDirection,
   SortField,
   StorageNodeDto,
+  SystemOptimizerSnapshot,
   ThemeMode,
   TreemapNodeDto,
 } from '@/types/ipc';
@@ -71,6 +76,21 @@ interface AppState {
   redactUsernameInExports: boolean;
   toastMessage: string | null;
 
+  securityReport: SecurityAuditReport | null;
+  securityLoading: boolean;
+  securityError: string | null;
+  defenderScanResults: Record<string, DefenderScanResult>;
+
+  optimizerSnapshot: SystemOptimizerSnapshot | null;
+  optimizerLoading: boolean;
+  optimizerError: string | null;
+
+  repairDiagnostics: RepairDiagnosticsSnapshot | null;
+  repairLoading: boolean;
+  repairError: string | null;
+  repairResults: Record<string, RepairActionResult>;
+  activeRepairId: string | null;
+
   initApp: () => Promise<void>;
   loadDrives: () => Promise<void>;
   selectDrive: (driveId: string) => void;
@@ -87,7 +107,15 @@ interface AppState {
   selectNode: (node: StorageNodeDto | null) => void;
   openErrorsDrawer: (open: boolean) => Promise<void>;
   setActiveSection: (section: NavSection) => void;
+  setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
+  runSecurityAudit: () => Promise<void>;
+  scanFileWithDefender: (path: string) => Promise<void>;
+  loadOptimizerState: () => Promise<void>;
+  applySystemTweak: (tweakId: string, confirmed: boolean) => Promise<void>;
+  restoreSystemTweak: (tweakId: string) => Promise<void>;
+  loadRepairDiagnostics: () => Promise<void>;
+  runRepairAction: (actionId: string, confirmed: boolean) => Promise<void>;
   updateScanOptions: (patch: Partial<ScanOptions>) => void;
   setRedactUsernameInExports: (value: boolean) => void;
   deleteScanHistoryEntry: (scanId: string) => Promise<void>;
@@ -100,8 +128,16 @@ interface AppState {
 
 function applyThemeToDom(theme: ThemeMode) {
   if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme !== 'light');
   }
+}
+
+function parseThemeMode(raw: string): ThemeMode {
+  if (raw === 'light' || raw === 'dark' || raw === 'telemetry' || raw === 'carbon') {
+    return raw;
+  }
+  return 'dark';
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -156,6 +192,21 @@ export const useAppStore = create<AppState>((set, get) => ({
   redactUsernameInExports: true,
   toastMessage: null,
 
+  securityReport: null,
+  securityLoading: false,
+  securityError: null,
+  defenderScanResults: {},
+
+  optimizerSnapshot: null,
+  optimizerLoading: false,
+  optimizerError: null,
+
+  repairDiagnostics: null,
+  repairLoading: false,
+  repairError: null,
+  repairResults: {},
+  activeRepairId: null,
+
   initApp: async () => {
     applyThemeToDom(get().theme);
     const [settingsRes, historyRes, logsRes] = await Promise.allSettled([
@@ -166,7 +217,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     if (settingsRes.status === 'fulfilled' && settingsRes.value) {
       const s = settingsRes.value;
-      const loadedTheme: ThemeMode = s.theme === 'light' ? 'light' : 'dark';
+      const loadedTheme = parseThemeMode(s.theme);
       applyThemeToDom(loadedTheme);
       set({
         theme: loadedTheme,
@@ -340,6 +391,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       scanErrors: [],
       scanErrorsTotal: 0,
       scanErrorsOpen: false,
+      securityReport: null,
+      optimizerSnapshot: null,
+      repairDiagnostics: null,
+      repairResults: {},
     });
   },
 
@@ -416,8 +471,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveSection: (section) => set({ activeSection: section }),
 
-  toggleTheme: () => {
-    const next: ThemeMode = get().theme === 'dark' ? 'light' : 'dark';
+  setTheme: (next) => {
     applyThemeToDom(next);
     set({ theme: next });
     const { scanOptions, redactUsernameInExports } = get();
@@ -428,6 +482,91 @@ export const useAppStore = create<AppState>((set, get) => ({
       maxWorkers: scanOptions.maxWorkers,
       redactUsernameInExports,
     }).catch(() => {});
+  },
+
+  toggleTheme: () => {
+    const next: ThemeMode = get().theme === 'light' ? 'dark' : 'light';
+    get().setTheme(next);
+  },
+
+  runSecurityAudit: async () => {
+    set({ securityLoading: true, securityError: null });
+    try {
+      const report = await ipcClient.runSecurityAudit(get().isSyntheticFixtureActive);
+      set({ securityReport: report, securityLoading: false });
+    } catch (err) {
+      set({
+        securityLoading: false,
+        securityError: err instanceof Error ? err.message : 'Security audit failed',
+      });
+    }
+  },
+
+  scanFileWithDefender: async (path) => {
+    try {
+      const res = await ipcClient.scanFileWithDefender(path);
+      set((s) => ({
+        defenderScanResults: { ...s.defenderScanResults, [path]: res },
+      }));
+      get().showToast(res.summary);
+    } catch (err) {
+      get().showToast(err instanceof Error ? err.message : 'Defender scan failed');
+    }
+  },
+
+  loadOptimizerState: async () => {
+    set({ optimizerLoading: true, optimizerError: null });
+    try {
+      const snap = await ipcClient.getSystemOptimizerState(get().isSyntheticFixtureActive);
+      set({ optimizerSnapshot: snap, optimizerLoading: false });
+    } catch (err) {
+      set({
+        optimizerLoading: false,
+        optimizerError: err instanceof Error ? err.message : 'Failed to load optimizer state',
+      });
+    }
+  },
+
+  applySystemTweak: async (tweakId, confirmed) => {
+    const res = await ipcClient.applySystemTweak({ tweakId, confirmed });
+    get().showToast(res.message);
+    await get().loadOptimizerState();
+  },
+
+  restoreSystemTweak: async (tweakId) => {
+    const res = await ipcClient.restoreSystemTweak(tweakId);
+    get().showToast(res.message);
+    await get().loadOptimizerState();
+  },
+
+  loadRepairDiagnostics: async () => {
+    set({ repairLoading: true, repairError: null });
+    try {
+      const snap = await ipcClient.getSystemRepairDiagnostics(get().isSyntheticFixtureActive);
+      set({ repairDiagnostics: snap, repairLoading: false });
+    } catch (err) {
+      set({
+        repairLoading: false,
+        repairError: err instanceof Error ? err.message : 'Failed to load repair diagnostics',
+      });
+    }
+  },
+
+  runRepairAction: async (actionId, confirmed) => {
+    set({ activeRepairId: actionId, repairError: null });
+    try {
+      const res = await ipcClient.runRepairAction({ actionId, confirmed });
+      set((s) => ({
+        activeRepairId: null,
+        repairResults: { ...s.repairResults, [actionId]: res },
+      }));
+      get().showToast(res.summary);
+    } catch (err) {
+      set({
+        activeRepairId: null,
+        repairError: err instanceof Error ? err.message : 'Repair action failed',
+      });
+    }
   },
 
   updateScanOptions: (patch) => {

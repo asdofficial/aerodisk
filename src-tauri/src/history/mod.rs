@@ -68,6 +68,12 @@ impl AppDatabase {
                 verified_reclaimed_bytes INTEGER NOT NULL,
                 summary TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS tweak_backups (
+                tweak_id TEXT PRIMARY KEY,
+                original_value TEXT NOT NULL,
+                existed INTEGER NOT NULL,
+                backed_up_at TEXT NOT NULL
+            );
             ",
         )
         .map_err(|e| IpcError::new("DB_SCHEMA_FAILED", e.to_string()))
@@ -212,6 +218,74 @@ impl AppDatabase {
         }
         Ok(out)
     }
+
+    pub fn save_tweak_backup(
+        &self,
+        tweak_id: &str,
+        original_value: &str,
+        existed: bool,
+    ) -> Result<(), IpcError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IpcError::new("DB_LOCK", "Database lock poisoned"))?;
+        let now = chrono::Utc::now().to_rfc3339();
+        conn.execute(
+            "INSERT OR IGNORE INTO tweak_backups (tweak_id, original_value, existed, backed_up_at) VALUES (?1, ?2, ?3, ?4)",
+            params![tweak_id, original_value, if existed { 1i64 } else { 0i64 }, now],
+        )
+        .map_err(|e| IpcError::new("DB_WRITE_FAILED", e.to_string()))?;
+        Ok(())
+    }
+
+    pub fn get_tweak_backup(&self, tweak_id: &str) -> Result<Option<(String, bool, String)>, IpcError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IpcError::new("DB_LOCK", "Database lock poisoned"))?;
+        let mut stmt = conn
+            .prepare("SELECT original_value, existed, backed_up_at FROM tweak_backups WHERE tweak_id = ?1")
+            .map_err(|e| IpcError::new("DB_QUERY_FAILED", e.to_string()))?;
+        let res = stmt.query_row(params![tweak_id], |row| {
+            let val: String = row.get(0)?;
+            let existed: i64 = row.get(1)?;
+            let backed_up_at: String = row.get(2)?;
+            Ok((val, existed != 0, backed_up_at))
+        });
+        match res {
+            Ok(data) => Ok(Some(data)),
+            Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+            Err(e) => Err(IpcError::new("DB_QUERY_FAILED", e.to_string())),
+        }
+    }
+
+    pub fn list_tweak_backup_ids(&self) -> Result<Vec<String>, IpcError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IpcError::new("DB_LOCK", "Database lock poisoned"))?;
+        let mut stmt = conn
+            .prepare("SELECT tweak_id FROM tweak_backups")
+            .map_err(|e| IpcError::new("DB_QUERY_FAILED", e.to_string()))?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(|e| IpcError::new("DB_QUERY_FAILED", e.to_string()))?;
+        let mut out = Vec::new();
+        for id in rows.flatten() {
+            out.push(id);
+        }
+        Ok(out)
+    }
+
+    pub fn delete_tweak_backup(&self, tweak_id: &str) -> Result<(), IpcError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| IpcError::new("DB_LOCK", "Database lock poisoned"))?;
+        conn.execute("DELETE FROM tweak_backups WHERE tweak_id = ?1", params![tweak_id])
+            .map_err(|e| IpcError::new("DB_DELETE_FAILED", e.to_string()))?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -293,5 +367,14 @@ mod tests {
         let logs = db.list_audit_logs(10).unwrap();
         assert_eq!(logs.len(), 1);
         assert_eq!(logs[0].verified_reclaimed_bytes, 8192);
+
+        db.save_tweak_backup("ram.disable_ndu", "2", true).unwrap();
+        db.save_tweak_backup("ram.disable_ndu", "4", true).unwrap();
+        let backup = db.get_tweak_backup("ram.disable_ndu").unwrap().unwrap();
+        assert_eq!(backup.0, "2");
+        assert!(backup.1);
+        assert_eq!(db.list_tweak_backup_ids().unwrap(), vec!["ram.disable_ndu"]);
+        db.delete_tweak_backup("ram.disable_ndu").unwrap();
+        assert!(db.get_tweak_backup("ram.disable_ndu").unwrap().is_none());
     }
 }

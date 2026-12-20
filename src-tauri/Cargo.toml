@@ -1,6 +1,6 @@
 [package]
 name = "aerodisk"
-version = "1.0.1"
+version = "1.1.0"
 description = "AeroDisk — Intelligent Windows Disk Analyzer & Safe Storage Manager"
 authors = ["asdofficial"]
 license = "MIT"

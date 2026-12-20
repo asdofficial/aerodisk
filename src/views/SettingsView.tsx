@@ -2,6 +2,7 @@ import { Minus, Plus, Shield } from 'lucide-react';
 
 import { ToggleSwitch } from '@/components/ui/ToggleSwitch';
 import { useAppStore } from '@/store/useAppStore';
+import type { ThemeMode } from '@/types/ipc';
 
 const SPEED_PRESETS = [
   { label: 'Eco', workers: 2 },
@@ -9,9 +10,46 @@ const SPEED_PRESETS = [
   { label: 'Fast', workers: 8 },
 ];
 
+const THEME_CARDS: {
+  id: ThemeMode;
+  name: string;
+  desc: string;
+  bgPreview: string;
+  accentPreview: string;
+}[] = [
+  {
+    id: 'light',
+    name: 'Nordic Light',
+    desc: 'Clean daylight workspace',
+    bgPreview: 'bg-[#F8FAFC] border-slate-300',
+    accentPreview: 'bg-blue-600',
+  },
+  {
+    id: 'dark',
+    name: 'Graphite Dark',
+    desc: 'Balanced low-glare slate',
+    bgPreview: 'bg-[#11151C] border-slate-700',
+    accentPreview: 'bg-blue-500',
+  },
+  {
+    id: 'telemetry',
+    name: 'Telemetry Deck',
+    desc: 'Precision grid & signal emerald',
+    bgPreview: 'bg-[#0B0E13] border-emerald-500/40',
+    accentPreview: 'bg-emerald-500',
+  },
+  {
+    id: 'carbon',
+    name: 'Obsidian Carbon',
+    desc: 'Pitch carbon & warm amber',
+    bgPreview: 'bg-[#08090B] border-amber-500/40',
+    accentPreview: 'bg-amber-500',
+  },
+];
+
 export function SettingsView() {
   const theme = useAppStore((s) => s.theme);
-  const toggleTheme = useAppStore((s) => s.toggleTheme);
+  const setTheme = useAppStore((s) => s.setTheme);
   const scanOptions = useAppStore((s) => s.scanOptions);
   const updateScanOptions = useAppStore((s) => s.updateScanOptions);
   const redactUsernameInExports = useAppStore((s) => s.redactUsernameInExports);
@@ -20,40 +58,35 @@ export function SettingsView() {
   return (
     <div className="p-6 space-y-5 max-w-3xl mx-auto">
       <section className="surface-card rounded-xl p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Appearance</h2>
-        <div className="flex items-center justify-between text-xs">
-          <div>
-            <div className="text-[13px] font-medium text-slate-900 dark:text-slate-100">
-              Color Theme
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400">
-              Choose how AeroDisk looks on your desktop.
-            </div>
-          </div>
-          <div className="inline-flex rounded-lg p-1 surface-recessed">
-            <button
-              type="button"
-              onClick={() => theme !== 'light' && toggleTheme()}
-              className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                theme === 'light'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-500 dark:text-slate-400'
-              }`}
-            >
-              Light
-            </button>
-            <button
-              type="button"
-              onClick={() => theme !== 'dark' && toggleTheme()}
-              className={`px-3 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
-                theme === 'dark'
-                  ? 'bg-[#1C2330] text-white shadow-xs'
-                  : 'text-slate-600'
-              }`}
-            >
-              Dark
-            </button>
-          </div>
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Appearance</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Choose a precision surface theme for AeroDisk.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {THEME_CARDS.map((card) => {
+            const active = theme === card.id;
+            return (
+              <button
+                key={card.id}
+                type="button"
+                onClick={() => setTheme(card.id)}
+                className={`text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                  active
+                    ? 'border-blue-500 dark:border-emerald-500/60 bg-slate-900/[0.03] dark:bg-white/[0.04]'
+                    : 'aero-border hover:bg-slate-900/[0.02] dark:hover:bg-white/[0.02]'
+                }`}
+              >
+                <div className={`h-8 rounded-md border mb-2 p-1.5 flex items-center gap-1.5 ${card.bgPreview}`}>
+                  <span className={`w-2.5 h-2.5 rounded-full ${card.accentPreview}`} />
+                  <span className="h-1.5 w-8 rounded-full bg-slate-400/40" />
+                </div>
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">{card.name}</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{card.desc}</div>
+              </button>
+            );
+          })}
         </div>
       </section>
 

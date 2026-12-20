@@ -12,6 +12,11 @@ import {
   SYNTHETIC_SUMMARY,
 } from '@/fixtures/syntheticScanFixture';
 import {
+  SYNTHETIC_OPTIMIZER_SNAPSHOT,
+  SYNTHETIC_REPAIR_DIAGNOSTICS,
+  SYNTHETIC_SECURITY_REPORT,
+} from '@/fixtures/syntheticSecurityOptimizerFixture';
+import {
   APP_LICENSE,
   APP_NAME,
   APP_VERSION,
@@ -21,26 +26,35 @@ import {
 import type {
   AppInfo,
   AppSettings,
+  ApplyTweakRequest,
   UpdateCheckResult,
   AuditLogEntry,
   CancelScanResponse,
   CleanupExecutionReport,
   CleanupPlan,
   CreateCleanupPlanRequest,
+  DefenderScanResult,
   DetectionReport,
   DriveInfo,
   ExecuteCleanupRequest,
+  FileHashResult,
   LargestItemsQuery,
   NodeChildrenQuery,
   NodeChildrenResponse,
+  RepairActionResult,
+  RepairDiagnosticsSnapshot,
+  RunRepairActionRequest,
   ScanCompletedEvent,
   ScanErrorsPage,
   ScanProgressEvent,
   ScanStartedResponse,
   ScanSummary,
+  SecurityAuditReport,
   StartScanRequest,
   StorageNodeDto,
+  SystemOptimizerSnapshot,
   TreemapResponse,
+  TweakActionResult,
 } from '@/types/ipc';
 
 export function isTauriRuntime(): boolean {
@@ -311,6 +325,77 @@ export const ipcClient = {
       releaseNotes: null,
       checkedAt: new Date().toISOString(),
     };
+  },
+
+  async runSecurityAudit(useSynthetic: boolean): Promise<SecurityAuditReport> {
+    if (isTauriRuntime()) {
+      return invoke<SecurityAuditReport>('run_security_audit');
+    }
+    if (useSynthetic) {
+      return SYNTHETIC_SECURITY_REPORT;
+    }
+    throw new Error('Security Guard memerlukan aplikasi desktop AeroDisk.');
+  },
+
+  async scanFileWithDefender(path: string): Promise<DefenderScanResult> {
+    if (!isTauriRuntime()) {
+      throw new Error('Windows Defender scan hanya tersedia di aplikasi desktop AeroDisk.');
+    }
+    return invoke<DefenderScanResult>('scan_file_with_defender', { path });
+  },
+
+  async computeFileHash(path: string): Promise<FileHashResult> {
+    if (!isTauriRuntime()) {
+      throw new Error('Perhitungan SHA-256 hanya tersedia di aplikasi desktop AeroDisk.');
+    }
+    return invoke<FileHashResult>('compute_file_hash', { path });
+  },
+
+  async revealSecurityPath(path: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke('reveal_security_path', { path });
+    }
+  },
+
+  async getSystemOptimizerState(useSynthetic: boolean): Promise<SystemOptimizerSnapshot> {
+    if (isTauriRuntime()) {
+      return invoke<SystemOptimizerSnapshot>('get_system_optimizer_state');
+    }
+    if (useSynthetic) {
+      return SYNTHETIC_OPTIMIZER_SNAPSHOT;
+    }
+    throw new Error('System Optimizer memerlukan aplikasi desktop AeroDisk.');
+  },
+
+  async applySystemTweak(request: ApplyTweakRequest): Promise<TweakActionResult> {
+    if (!isTauriRuntime()) {
+      throw new Error('Menerapkan tweak Windows hanya tersedia di aplikasi desktop AeroDisk.');
+    }
+    return invoke<TweakActionResult>('apply_system_tweak', { request });
+  },
+
+  async restoreSystemTweak(tweakId: string): Promise<TweakActionResult> {
+    if (!isTauriRuntime()) {
+      throw new Error('Mengembalikan tweak Windows hanya tersedia di aplikasi desktop AeroDisk.');
+    }
+    return invoke<TweakActionResult>('restore_system_tweak', { tweakId });
+  },
+
+  async getSystemRepairDiagnostics(useSynthetic: boolean): Promise<RepairDiagnosticsSnapshot> {
+    if (isTauriRuntime()) {
+      return invoke<RepairDiagnosticsSnapshot>('get_system_repair_diagnostics');
+    }
+    if (useSynthetic) {
+      return SYNTHETIC_REPAIR_DIAGNOSTICS;
+    }
+    throw new Error('System Repair memerlukan aplikasi desktop AeroDisk.');
+  },
+
+  async runRepairAction(request: RunRepairActionRequest): Promise<RepairActionResult> {
+    if (!isTauriRuntime()) {
+      throw new Error('Menjalankan alat perbaikan Windows hanya tersedia di aplikasi desktop AeroDisk.');
+    }
+    return invoke<RepairActionResult>('run_repair_action', { request });
   },
 
   async subscribeScanEvents(handlers: {
