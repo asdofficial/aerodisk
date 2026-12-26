@@ -9,7 +9,7 @@ describe('AboutView', () => {
   it('displays synchronized version, license, and GitHub links', async () => {
     render(<AboutView />);
 
-    expect(await screen.findByText('v1.1.0')).toBeInTheDocument();
+    expect(await screen.findByText('v1.1.1')).toBeInTheDocument();
     expect(screen.getAllByText(/MIT License/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/GitHub Repository/i)).toBeInTheDocument();
     expect(screen.getByText(/Releases & Updates/i)).toBeInTheDocument();
@@ -30,7 +30,7 @@ describe('AboutView', () => {
   it('checks for updates and shows download action when newer version exists', async () => {
     const user = userEvent.setup();
     const checkSpy = vi.spyOn(ipcClient, 'checkForUpdates').mockResolvedValue({
-      currentVersion: '1.1.0',
+      currentVersion: '1.1.1',
       latestVersion: '1.2.0',
       updateAvailable: true,
       releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.2.0',
@@ -52,5 +52,32 @@ describe('AboutView', () => {
 
     checkSpy.mockRestore();
     openSpy.mockRestore();
+  });
+
+  it('shows up-to-date status and clears stale result if a subsequent check fails', async () => {
+    const user = userEvent.setup();
+    const checkSpy = vi
+      .spyOn(ipcClient, 'checkForUpdates')
+      .mockResolvedValueOnce({
+        currentVersion: '1.1.1',
+        latestVersion: '1.1.1',
+        updateAvailable: false,
+        releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.1.1',
+        downloadUrl: null,
+        publishedAt: '2026-12-26T00:00:00Z',
+        releaseNotes: null,
+        checkedAt: '2026-12-26T07:00:00Z',
+      })
+      .mockRejectedValueOnce(new Error('network error'));
+
+    render(<AboutView />);
+    await user.click(screen.getByRole('button', { name: /Check for Updates/i }));
+    expect(await screen.findByText(/You're up to date \(v1\.1\.1\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Check for Updates/i }));
+    expect(await screen.findByText(/Could not check for updates right now/i)).toBeInTheDocument();
+    expect(screen.queryByText(/You're up to date/i)).not.toBeInTheDocument();
+
+    checkSpy.mockRestore();
   });
 });

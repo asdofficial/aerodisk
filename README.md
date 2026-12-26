@@ -33,7 +33,7 @@
 
 ## Privacy & Safety
 
-- **100% Offline**: Zero telemetry, zero cloud sync, and zero network requests during normal operation.
+- **Offline-First**: Zero telemetry, zero cloud sync, and zero background network requests. The only optional network request is the manual **Check for Updates** button in **About**, which queries GitHub Releases only when clicked.
 - **Protected Path Enforcement**: Windows system folders (`Windows`, `System32`, `WinSxS`, `Windows.old`), `.git` repositories, virtual disks, credentials, and user personal folders are blocked from cleanup.
 
 ---
@@ -44,9 +44,8 @@
 2. Run `AeroDisk.exe` as a standard Windows user.
 3. Select a drive or folder and click **Scan**.
 
-**Verification (`v1.0.1`):**
-- **File:** `AeroDisk.exe` (`25,836,619` bytes / `24.64 MB`)
-- **SHA-256:** `134d71ce5d21fd51bc5ae97dfbc19338f0cddafb9fa05e7162d5ec511a838b52`
+**Verification (`SHA256SUMS.txt`):**
+- Official SHA-256 checksums for both portable `AeroDisk.exe` and the NSIS installer (`AeroDisk_*_x64-setup.exe`) are generated in GitHub Actions and published alongside each release in [`SHA256SUMS.txt`](https://github.com/asdofficial/aerodisk/releases/latest/download/SHA256SUMS.txt).
 
 ---
 

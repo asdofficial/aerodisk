@@ -29,7 +29,7 @@ describe('AeroDisk App', () => {
     expect(screen.getByText(/^Suggested Cleanup$/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /^About$/i }));
-    expect(await screen.findByText('v1.1.0')).toBeInTheDocument();
+    expect(await screen.findByText('v1.1.1')).toBeInTheDocument();
     expect(screen.getByText(/GitHub Repository/i)).toBeInTheDocument();
   });
 });

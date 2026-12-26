@@ -104,6 +104,7 @@ export function AboutView() {
       const res = await ipcClient.checkForUpdates();
       setUpdateResult(res);
     } catch {
+      setUpdateResult(null);
       setUpdateError('Could not check for updates right now. Check your connection and try again.');
     } finally {
       setCheckingUpdate(false);

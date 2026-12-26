@@ -2,17 +2,16 @@
   "id": "aerodisk",
   "name": "AeroDisk",
   "tagline": "Fast, safe storage analyzer for Windows",
-  "version": "1.1.0",
-  "releaseDate": "2026-12-20",
+  "version": "1.1.1",
+  "releaseDate": "2026-12-26",
   "license": "MIT",
   "repository": "https://github.com/asdofficial/aerodisk",
   "download": {
     "filename": "AeroDisk.exe",
+    "installerFilename": "AeroDisk_1.1.1_x64-setup.exe",
     "url": "https://github.com/asdofficial/aerodisk/releases/latest/download/AeroDisk.exe",
-    "releasePage": "https://github.com/asdofficial/aerodisk/releases/tag/v1.1.0",
-    "sizeBytes": 25836619,
-    "sizeDisplay": "24.64 MB",
-    "sha256": "134d71ce5d21fd51bc5ae97dfbc19338f0cddafb9fa05e7162d5ec511a838b52",
+    "releasePage": "https://github.com/asdofficial/aerodisk/releases/tag/v1.1.1",
+    "checksumsUrl": "https://github.com/asdofficial/aerodisk/releases/latest/download/SHA256SUMS.txt",
     "portable": true
   },
   "endpoints": {

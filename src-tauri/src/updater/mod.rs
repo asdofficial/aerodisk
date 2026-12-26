@@ -1,4 +1,5 @@
 use std::cmp::Ordering;
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::Utc;
@@ -55,12 +56,20 @@ pub fn parse_version_txt(raw: &str) -> Option<String> {
     }
 }
 
+fn build_https_agent() -> Result<ureq::Agent, IpcError> {
+    let tls_connector = ureq::native_tls::TlsConnector::new()
+        .map_err(|e| IpcError::new("UPDATE_TLS_INIT_FAILED", e.to_string()))?;
+
+    Ok(ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(10))
+        .tls_connector(Arc::new(tls_connector))
+        .build())
+}
+
 pub fn check_for_updates() -> Result<UpdateCheckResult, IpcError> {
     let current = env!("CARGO_PKG_VERSION").to_string();
     let checked_at = Utc::now().to_rfc3339();
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(10))
-        .build();
+    let agent = build_https_agent()?;
 
     let resp = agent
         .get(LATEST_RELEASE_API)
@@ -155,5 +164,18 @@ mod tests {
             Some("1.0.1".to_string())
         );
         assert_eq!(parse_version_txt(""), None);
+    }
+
+    #[test]
+    fn builds_native_tls_agent() {
+        assert!(build_https_agent().is_ok());
+    }
+
+    #[test]
+    #[ignore = "opt-in live network check against GitHub Releases"]
+    fn live_github_update_check_succeeds() {
+        let result = check_for_updates().expect("HTTPS update check should succeed");
+        assert!(!result.latest_version.is_empty());
+        assert!(result.release_url.starts_with("https://github.com/asdofficial/aerodisk"));
     }
 }

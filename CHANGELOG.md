@@ -5,6 +5,15 @@ All notable changes to **AeroDisk** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-26
+
+### Fixed
+- **Updater Native TLS (HTTPS)**: Explicitly configured `ureq::native_tls::TlsConnector` on `AgentBuilder` in `src-tauri/src/updater/mod.rs` so manual "Check for Updates" requests succeed over Windows Schannel HTTPS.
+- **About Update State Reset**: Cleared stale previous update results when a subsequent update check fails.
+
+### Changed
+- **Release Checksum References**: Updated `README.md` and `docs/product.json` to reference the official GitHub Release `SHA256SUMS.txt` asset instead of stale local build hashes.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added
