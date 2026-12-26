@@ -15,7 +15,7 @@ pub mod settings;
 pub mod updater;
 pub mod windows_integration;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -26,7 +26,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use uuid::Uuid;
 
 use crate::aggregator::build_storage_index;
-use crate::cleanup::{create_cleanup_plan, execute_cleanup_plan, StoredCleanupPlan};
+use crate::cleanup::{create_cleanup_plan, execute_cleanup_plan_with_progress, StoredCleanupPlan};
 use crate::detection::analyze_storage_index;
 use crate::drives::{DriveDiscovery, WindowsDriveDiscovery};
 use crate::history::AppDatabase;
@@ -38,8 +38,8 @@ use crate::ipc::{
     LargestItemsQuery, NodeChildrenQuery, NodeChildrenResponse, NodeKind, RepairActionResult,
     RepairDiagnosticsSnapshot, RunRepairActionRequest, ScanCompletedEvent, ScanErrorsPage,
     ScanProgressEvent, ScanStartedResponse, ScanStatus, ScanSummary, SecurityAuditReport,
-    StartScanRequest, SystemOptimizerSnapshot, TreemapResponse, TweakActionResult,
-    UpdateCheckResult,
+    StartScanRequest, SystemOptimizerSnapshot, TaskProgressEvent, TreemapResponse,
+    TweakActionResult, UpdateCheckResult,
 };
 use crate::scanner::{FilesystemScanner, ProgressCallback, StandardFilesystemScanner};
 
@@ -82,8 +82,9 @@ pub struct AppState {
     pub indices: RwLock<IndexCache>,
     pub cancel_tokens: Mutex<HashMap<String, Arc<AtomicBool>>>,
     pub pending_plans: Mutex<HashMap<String, StoredCleanupPlan>>,
+    pub security_allowed_paths: Arc<RwLock<HashSet<PathBuf>>>,
     pub drive_discovery: Arc<dyn DriveDiscovery>,
-    pub db: Option<AppDatabase>,
+    pub db: Option<Arc<AppDatabase>>,
 }
 
 impl Default for AppState {
@@ -92,10 +93,43 @@ impl Default for AppState {
             indices: RwLock::new(IndexCache::default()),
             cancel_tokens: Mutex::new(HashMap::new()),
             pending_plans: Mutex::new(HashMap::new()),
+            security_allowed_paths: Arc::new(RwLock::new(HashSet::new())),
             drive_discovery: Arc::new(WindowsDriveDiscovery),
-            db: AppDatabase::open_default().ok(),
+            db: AppDatabase::open_default().ok().map(Arc::new),
         }
     }
+}
+
+fn snapshot_allowlists(state: &State<'_, AppState>) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let roots = state
+        .indices
+        .read()
+        .map(|cache| cache.active_roots())
+        .unwrap_or_default();
+    let exact = state
+        .security_allowed_paths
+        .read()
+        .map(|set| set.iter().cloned().collect())
+        .unwrap_or_default();
+    (roots, exact)
+}
+
+fn emit_task_progress(
+    app: &AppHandle,
+    task: &str,
+    stage: &str,
+    message: impl Into<String>,
+    percent: Option<u8>,
+) {
+    let _ = app.emit(
+        "task:progress",
+        TaskProgressEvent {
+            task: task.to_string(),
+            stage: stage.to_string(),
+            message: message.into(),
+            percent,
+        },
+    );
 }
 
 #[tauri::command]
@@ -314,7 +348,8 @@ fn create_cleanup_plan_cmd(
 }
 
 #[tauri::command]
-fn execute_cleanup_plan_cmd(
+async fn execute_cleanup_plan_cmd(
+    app: AppHandle,
     state: State<'_, AppState>,
     request: ExecuteCleanupRequest,
 ) -> Result<CleanupExecutionReport, IpcError> {
@@ -327,12 +362,36 @@ fn execute_cleanup_plan_cmd(
             IpcError::new("PLAN_NOT_FOUND", "Cleanup plan not found or already executed")
         })?
     };
-    execute_cleanup_plan(
-        &stored,
-        &request,
-        state.drive_discovery.as_ref(),
-        state.db.as_ref(),
-    )
+    let drive_discovery = Arc::clone(&state.drive_discovery);
+    let db = state.db.clone();
+    let app_clone = app.clone();
+
+    emit_task_progress(&app, "cleanup", "running", "Menjalankan pembersihan aman...", Some(0));
+
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let progress_cb = move |idx: usize, total: usize, path: &str| {
+            let pct = (idx * 100).checked_div(total).unwrap_or(100).min(100) as u8;
+            emit_task_progress(
+                &app_clone,
+                "cleanup",
+                "running",
+                format!("Memproses ({idx}/{total}): {path}"),
+                Some(pct),
+            );
+        };
+        execute_cleanup_plan_with_progress(
+            &stored,
+            &request,
+            drive_discovery.as_ref(),
+            db.as_deref(),
+            Some(&progress_cb),
+        )
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+
+    emit_task_progress(&app, "cleanup", "done", "Pembersihan selesai", Some(100));
+    res
 }
 
 #[tauri::command]
@@ -356,17 +415,17 @@ fn delete_scan_history_entry(
 
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, IpcError> {
-    settings::get_settings(state.db.as_ref())
+    settings::get_settings(state.db.as_deref())
 }
 
 #[tauri::command]
 fn save_settings(state: State<'_, AppState>, settings: AppSettings) -> Result<(), IpcError> {
-    settings::save_settings(state.db.as_ref(), &settings)
+    settings::save_settings(state.db.as_deref(), &settings)
 }
 
 #[tauri::command]
 fn get_audit_logs(state: State<'_, AppState>) -> Result<Vec<AuditLogEntry>, IpcError> {
-    audit::list_audit_logs(state.db.as_ref(), 50)
+    audit::list_audit_logs(state.db.as_deref(), 50)
 }
 
 #[tauri::command]
@@ -407,59 +466,181 @@ fn open_external_url(url: String) -> Result<(), IpcError> {
 }
 
 #[tauri::command]
-fn check_for_updates() -> Result<UpdateCheckResult, IpcError> {
-    updater::check_for_updates()
+async fn check_for_updates(app: AppHandle) -> Result<UpdateCheckResult, IpcError> {
+    emit_task_progress(&app, "updater", "running", "Memeriksa rilis terbaru di GitHub...", None);
+    let res = tauri::async_runtime::spawn_blocking(updater::check_for_updates)
+        .await
+        .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "updater", "done", "Pemeriksaan update selesai", Some(100));
+    res
 }
 
 #[tauri::command]
-fn run_security_audit() -> Result<SecurityAuditReport, IpcError> {
-    security::run_security_audit()
+async fn run_security_audit(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<SecurityAuditReport, IpcError> {
+    emit_task_progress(
+        &app,
+        "security",
+        "running",
+        "Mengaudit proses aktif, autostart, dan tanda tangan digital...",
+        None,
+    );
+    let allowed_paths = Arc::clone(&state.security_allowed_paths);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        let report = security::run_security_audit()?;
+        if let Ok(mut guard) = allowed_paths.write() {
+            guard.clear();
+            for p in &report.processes {
+                if let Some(ref path) = p.path {
+                    guard.insert(PathBuf::from(path));
+                }
+            }
+            for pe in &report.persistence {
+                if let Some(ref path) = pe.target_path {
+                    guard.insert(PathBuf::from(path));
+                }
+            }
+        }
+        Ok(report)
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "security", "done", "Audit keamanan selesai", Some(100));
+    res
 }
 
 #[tauri::command]
-fn scan_file_with_defender(path: String) -> Result<DefenderScanResult, IpcError> {
-    security::scan_file_with_defender(&path)
+async fn scan_file_with_defender(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<DefenderScanResult, IpcError> {
+    let (roots, exact) = snapshot_allowlists(&state);
+    emit_task_progress(
+        &app,
+        "defender",
+        "running",
+        "Memindai file dengan Windows Defender...",
+        None,
+    );
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        security::scan_file_with_defender(&path, &roots, &exact)
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "defender", "done", "Scan Windows Defender selesai", Some(100));
+    res
 }
 
 #[tauri::command]
-fn compute_file_hash(path: String) -> Result<FileHashResult, IpcError> {
-    security::compute_file_hash(&path)
+async fn compute_file_hash(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<FileHashResult, IpcError> {
+    let (roots, exact) = snapshot_allowlists(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        security::compute_file_hash(&path, &roots, &exact)
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?
 }
 
 #[tauri::command]
-fn reveal_security_path(path: String) -> Result<(), IpcError> {
-    windows_integration::reveal_in_explorer(&path, &[])
+async fn reveal_security_path(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<(), IpcError> {
+    let (roots, exact) = snapshot_allowlists(&state);
+    tauri::async_runtime::spawn_blocking(move || {
+        windows_integration::reveal_in_explorer_with_allowlist(&path, &roots, &exact)
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?
 }
 
 #[tauri::command]
-fn get_system_optimizer_state(state: State<'_, AppState>) -> Result<SystemOptimizerSnapshot, IpcError> {
-    optimizer::get_system_optimizer_state(state.db.as_ref())
+async fn get_system_optimizer_state(
+    state: State<'_, AppState>,
+) -> Result<SystemOptimizerSnapshot, IpcError> {
+    let db = state.db.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        optimizer::get_system_optimizer_state(db.as_deref())
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?
 }
 
 #[tauri::command]
-fn apply_system_tweak(
+async fn apply_system_tweak(
+    app: AppHandle,
     state: State<'_, AppState>,
     request: ApplyTweakRequest,
 ) -> Result<TweakActionResult, IpcError> {
-    optimizer::apply_system_tweak(state.db.as_ref(), &request)
+    let db = state.db.clone();
+    emit_task_progress(&app, "optimizer", "running", "Menerapkan optimasi sistem...", None);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        optimizer::apply_system_tweak(db.as_deref(), &request)
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "optimizer", "done", "Optimasi selesai", Some(100));
+    res
 }
 
 #[tauri::command]
-fn restore_system_tweak(
+async fn restore_system_tweak(
+    app: AppHandle,
     state: State<'_, AppState>,
     tweak_id: String,
 ) -> Result<TweakActionResult, IpcError> {
-    optimizer::restore_system_tweak(state.db.as_ref(), &tweak_id)
+    let db = state.db.clone();
+    emit_task_progress(&app, "optimizer", "running", "Mengembalikan setelan awal...", None);
+    let res = tauri::async_runtime::spawn_blocking(move || {
+        optimizer::restore_system_tweak(db.as_deref(), &tweak_id)
+    })
+    .await
+    .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "optimizer", "done", "Setelan dikembalikan", Some(100));
+    res
 }
 
 #[tauri::command]
-fn get_system_repair_diagnostics() -> Result<RepairDiagnosticsSnapshot, IpcError> {
-    repair::get_system_repair_diagnostics()
+async fn get_system_repair_diagnostics(
+    app: AppHandle,
+) -> Result<RepairDiagnosticsSnapshot, IpcError> {
+    emit_task_progress(
+        &app,
+        "repair",
+        "running",
+        "Membaca Event Log, Minidump, dan kesehatan perangkat...",
+        None,
+    );
+    let res = tauri::async_runtime::spawn_blocking(repair::get_system_repair_diagnostics)
+        .await
+        .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "repair", "done", "Diagnostik sistem selesai", Some(100));
+    res
 }
 
 #[tauri::command]
-fn run_repair_action(request: RunRepairActionRequest) -> Result<RepairActionResult, IpcError> {
-    repair::run_repair_action(&request)
+async fn run_repair_action(
+    app: AppHandle,
+    request: RunRepairActionRequest,
+) -> Result<RepairActionResult, IpcError> {
+    emit_task_progress(
+        &app,
+        "repair",
+        "running",
+        format!("Menjalankan alat perbaikan ({})...", request.action_id),
+        None,
+    );
+    let res = tauri::async_runtime::spawn_blocking(move || repair::run_repair_action(&request))
+        .await
+        .map_err(|e| IpcError::new("TASK_JOIN_ERROR", e.to_string()))?;
+    emit_task_progress(&app, "repair", "done", "Alat perbaikan selesai", Some(100));
+    res
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -49,36 +49,81 @@ export function OverviewView() {
   const maxFolderBytes = largestFolders[0]?.allocatedBytes ?? 1;
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 space-y-5 max-w-7xl mx-auto">
       <div className="flex items-center justify-between gap-4">
         <div>
           <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-            Storage Overview
+            Ringkasan Penyimpanan
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            See what takes up space on your drives and what can be safely cleaned.
+            Lihat apa yang memenuhi drive Anda dan item apa saja yang aman dibersihkan.
           </p>
         </div>
       </div>
+
+      {/* Panduan 3 Langkah Ringkas untuk Pengguna Baru */}
+      {!scanSummary && scanStatus !== 'running' && (
+        <section className="surface-card rounded-xl p-4 grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-md aero-accent-badge flex items-center justify-center font-semibold shrink-0 tabular-nums">
+              1
+            </span>
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                Pilih Drive atau Folder
+              </div>
+              <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                Klik tombol <strong>Scan</strong> pada drive di bawah — proses scan bersifat baca-saja.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-md aero-accent-badge flex items-center justify-center font-semibold shrink-0 tabular-nums">
+              2
+            </span>
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                Cek Peta &amp; File Besar
+              </div>
+              <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                Klik blok di peta penyimpanan untuk menelusuri isi folder tanpa perlu scan ulang.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-md aero-accent-badge flex items-center justify-center font-semibold shrink-0 tabular-nums">
+              3
+            </span>
+            <div>
+              <div className="font-semibold text-slate-900 dark:text-slate-100">
+                Bersihkan dengan Aman
+              </div>
+              <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                Buka menu <strong>Pembersihan</strong> untuk meninjau cache aman sebelum menghapus.
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {runtimeMode === 'browser-preview' && !isSynthetic && (
         <div className="surface-card rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-sm font-semibold text-slate-900 dark:text-white">
-              Preview Mode
+              Mode Preview
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl">
-              Live drive scanning runs in the AeroDisk desktop app. Load a sample dataset to
-              preview the treemap, explorer, and cleanup tools.
+              Scan drive nyata berjalan di aplikasi desktop AeroDisk. Muat data contoh untuk mencoba
+              peta penyimpanan, penjelajah folder, dan pembersihan aman.
             </p>
           </div>
           <button
             type="button"
             onClick={loadSyntheticFixture}
-            className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
+            className="shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold aero-accent-btn cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <FlaskConical className="w-3.5 h-3.5" />
-            Load Sample Dataset
+            Muat Data Contoh
           </button>
         </div>
       )}
@@ -87,16 +132,16 @@ export function OverviewView() {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Drives
+            Daftar Drive
           </h2>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {drives.length} {drives.length === 1 ? 'drive' : 'drives'}
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+            {drives.length} drive terdeteksi
           </span>
         </div>
 
         {drives.length === 0 ? (
           <div className="surface-card rounded-xl p-8 text-center text-xs text-slate-500 dark:text-slate-400">
-            No drives detected in browser preview.
+            Belum ada drive terdeteksi di mode preview browser.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -113,7 +158,7 @@ export function OverviewView() {
                 <div
                   key={d.id}
                   onClick={() => selectDrive(d.id)}
-                  className={`surface-card rounded-xl p-4 transition-all cursor-pointer ${
+                  className={`surface-card rounded-xl p-4 cursor-pointer ${
                     selected
                       ? 'ring-2 ring-blue-600/80 dark:ring-blue-500/80'
                       : 'hover:border-slate-300 dark:hover:border-white/[0.15]'
@@ -141,7 +186,7 @@ export function OverviewView() {
                         selectDrive(d.id);
                         void startScan(d.mountPoint);
                       }}
-                      className="px-2.5 py-1 rounded-md text-xs font-medium bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white transition-colors cursor-pointer shrink-0"
+                      className="px-2.5 py-1 rounded-md text-xs font-medium aero-accent-btn disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shrink-0"
                     >
                       Scan
                     </button>
@@ -150,10 +195,10 @@ export function OverviewView() {
                   <div className="mt-4">
                     <div className="flex items-baseline justify-between">
                       <span className="text-lg font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
-                        {formatBytes(d.freeBytes)} free
+                        {formatBytes(d.freeBytes)} kosong
                       </span>
                       <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                        of {formatBytes(d.totalBytes)}
+                        dari {formatBytes(d.totalBytes)}
                       </span>
                     </div>
                     <div className="mt-2 h-2 w-full rounded-full bg-slate-200/80 dark:bg-white/[0.06] overflow-hidden">
@@ -163,7 +208,7 @@ export function OverviewView() {
                       />
                     </div>
                     <div className="mt-1.5 text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-                      {Math.round(usedPct)}% used ({formatBytes(d.usedBytes)})
+                      {Math.round(usedPct)}% terpakai ({formatBytes(d.usedBytes)})
                     </div>
                   </div>
                 </div>
@@ -176,15 +221,15 @@ export function OverviewView() {
       {/* Compact Custom Folder Row */}
       <section className="surface-card rounded-xl px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0">
-          Or scan a specific folder:
+          Atau scan folder tertentu:
         </span>
         <div className="flex-1 flex items-center gap-2">
           <input
             type="text"
             value={customTargetPath}
             onChange={(e) => setCustomTargetPath(e.target.value)}
-            placeholder="e.g. C:\Users"
-            aria-label="Scan target path"
+            placeholder="mis. C:\Users"
+            aria-label="Path target scan"
             className="flex-1 h-8 px-3 rounded-lg surface-recessed text-xs font-mono text-slate-900 dark:text-slate-100 focus:outline-2 focus:outline-blue-600"
           />
           {runtimeMode === 'tauri' && (
@@ -194,7 +239,7 @@ export function OverviewView() {
               className="h-8 px-3 rounded-lg border border-slate-900/[0.1] dark:border-white/[0.1] text-xs font-medium hover:bg-slate-100 dark:hover:bg-white/[0.06] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <FolderOpen className="w-3.5 h-3.5" />
-              Browse
+              Pilih Folder
             </button>
           )}
         </div>
@@ -206,14 +251,14 @@ export function OverviewView() {
             className="h-8 px-3.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Square className="w-3.5 h-3.5" />
-            Cancel
+            Batal
           </button>
         ) : (
           <button
             type="button"
             onClick={() => startScan()}
             disabled={runtimeMode !== 'tauri' || !customTargetPath.trim()}
-            className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="h-8 px-3.5 rounded-lg aero-accent-btn disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Play className="w-3.5 h-3.5" />
             Scan Folder
@@ -231,7 +276,7 @@ export function OverviewView() {
       {scanStatus === 'running' && scanProgress && (
         <section className="surface-card rounded-xl p-4 space-y-3">
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span className="text-blue-600 dark:text-blue-400">Scanning drive…</span>
+            <span className="text-blue-600 dark:text-blue-400">Sedang memindai drive…</span>
             <span className="tabular-nums text-slate-500">{formatDurationMs(scanProgress.elapsedMs)}</span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/[0.06] overflow-hidden">
@@ -239,13 +284,13 @@ export function OverviewView() {
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs tabular-nums text-slate-600 dark:text-slate-300">
             <div>
-              Files: <strong>{formatCount(scanProgress.filesScanned)}</strong>
+              File: <strong>{formatCount(scanProgress.filesScanned)}</strong>
             </div>
             <div>
-              Folders: <strong>{formatCount(scanProgress.dirsScanned)}</strong>
+              Folder: <strong>{formatCount(scanProgress.dirsScanned)}</strong>
             </div>
             <div>
-              Size: <strong>{formatBytes(scanProgress.allocatedBytes)}</strong>
+              Ukuran: <strong>{formatBytes(scanProgress.allocatedBytes)}</strong>
             </div>
           </div>
           <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
@@ -258,7 +303,7 @@ export function OverviewView() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
             <div className="surface-card rounded-xl p-4">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Space Scanned</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Ruang Terpindai</div>
               <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
                 {formatBytes(scanSummary.totalAllocatedBytes)}
               </div>
@@ -267,11 +312,11 @@ export function OverviewView() {
             <button
               type="button"
               onClick={() => setActiveSection('cleanup')}
-              className="surface-card rounded-xl p-4 text-left hover:border-blue-500/40 transition-colors cursor-pointer group"
+              className="surface-card rounded-xl p-4 text-left hover:border-blue-500/40 cursor-pointer group"
             >
               <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                <span>Can Be Freed</span>
-                <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500 transition-colors" />
+                <span>Potensi Dibersihkan</span>
+                <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500" />
               </div>
               <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
                 {formatBytes(canBeFreedBytes)}
@@ -279,17 +324,17 @@ export function OverviewView() {
             </button>
 
             <div className="surface-card rounded-xl p-4">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Files &amp; Folders</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">File &amp; Folder</div>
               <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
                 {formatCount(scanSummary.totalFiles)}
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                in {formatCount(scanSummary.totalDirs)} folders
+                di dalam {formatCount(scanSummary.totalDirs)} folder
               </div>
             </div>
 
             <div className="surface-card rounded-xl p-4">
-              <div className="text-xs text-slate-500 dark:text-slate-400">Scan Time</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Durasi Scan</div>
               <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
                 {formatDurationMs(scanSummary.durationMs)}
               </div>
@@ -300,20 +345,24 @@ export function OverviewView() {
 
           <section className="surface-card rounded-xl p-5 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Storage Map</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Peta Penyimpanan
+              </h3>
               <button
                 type="button"
                 onClick={() => setActiveSection('explorer')}
                 className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
               >
-                Open Explorer
+                Buka Jelajah Folder
               </button>
             </div>
             <TreemapChart items={treemapNodes} onDrillDown={handleDrillDown} />
           </section>
 
           <section className="surface-card rounded-xl p-5 space-y-3">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Largest Folders</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Folder Terbesar
+            </h3>
             <div className="space-y-1.5">
               {largestFolders.slice(0, 8).map((folder) => {
                 const pct = Math.max(2, (folder.allocatedBytes / Math.max(maxFolderBytes, 1)) * 100);
@@ -322,7 +371,7 @@ export function OverviewView() {
                     key={folder.id}
                     type="button"
                     onClick={() => handleDrillDown(folder.id)}
-                    className="relative w-full py-2 px-3 rounded-lg flex items-center justify-between gap-4 text-left hover:bg-slate-100/80 dark:hover:bg-white/[0.04] transition-colors cursor-pointer overflow-hidden"
+                    className="relative w-full py-2 px-3 rounded-lg flex items-center justify-between gap-4 text-left hover:bg-slate-100/80 dark:hover:bg-white/[0.04] cursor-pointer overflow-hidden"
                   >
                     <div
                       style={{ width: `${pct}%` }}

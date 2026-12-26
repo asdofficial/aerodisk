@@ -25,7 +25,7 @@ export function LargeFilesView() {
   if (!scanSummary) {
     return (
       <div className="p-12 text-center text-sm text-slate-500 dark:text-slate-400">
-        Scan a drive to see your largest files and folders.
+        Jalankan scan drive untuk melihat daftar file dan folder terbesar.
       </div>
     );
   }
@@ -35,9 +35,9 @@ export function LargeFilesView() {
   const copyPath = async (p: string) => {
     try {
       await navigator.clipboard.writeText(p);
-      showToast('Copied path to clipboard');
+      showToast('Path disalin ke clipboard');
     } catch {
-      showToast('Clipboard unavailable');
+      showToast('Clipboard tidak tersedia');
     }
   };
 
@@ -48,24 +48,24 @@ export function LargeFilesView() {
           <button
             type="button"
             onClick={() => setMode('files')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
               mode === 'files'
                 ? 'bg-white dark:bg-[#1C2330] text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
-            Largest Files ({largestFiles.length})
+            File Terbesar ({largestFiles.length})
           </button>
           <button
             type="button"
             onClick={() => setMode('folders')}
-            className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+            className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer ${
               mode === 'folders'
                 ? 'bg-white dark:bg-[#1C2330] text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
-            Largest Folders ({largestFolders.length})
+            Folder Terbesar ({largestFolders.length})
           </button>
         </div>
 
@@ -75,8 +75,8 @@ export function LargeFilesView() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter by path..."
-            aria-label="Filter largest items"
+            placeholder="Filter berdasarkan path..."
+            aria-label="Filter item terbesar"
             className="w-full h-8 pl-8 pr-3 rounded-lg surface-recessed text-xs focus:outline-2 focus:outline-blue-600"
           />
         </div>
@@ -85,7 +85,7 @@ export function LargeFilesView() {
       <div className="surface-card rounded-xl overflow-hidden divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
         {items.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
-            No matching files or folders.
+            Tidak ada file atau folder yang cocok.
           </div>
         ) : (
           items.map((item, idx) => {
@@ -133,13 +133,13 @@ export function LargeFilesView() {
                       }}
                       className="px-2.5 py-1 rounded-md border border-slate-900/[0.1] dark:border-white/[0.1] hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
                     >
-                      Explore
+                      Buka
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => copyPath(item.path)}
-                    aria-label={`Copy path for ${item.name}`}
+                    aria-label={`Salin path untuk ${item.name}`}
                     className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />

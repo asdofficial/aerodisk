@@ -1,16 +1,17 @@
 {
   "id": "aerodisk",
   "name": "AeroDisk",
-  "tagline": "Fast, safe storage analyzer for Windows",
-  "version": "1.1.1",
+  "organization": "ASD Open Source Project",
+  "tagline": "Analisis penyimpanan, keamanan proses, dan perawatan sistem Windows secara aman",
+  "version": "1.2.0",
   "releaseDate": "2026-12-26",
   "license": "MIT",
   "repository": "https://github.com/asdofficial/aerodisk",
   "download": {
     "filename": "AeroDisk.exe",
-    "installerFilename": "AeroDisk_1.1.1_x64-setup.exe",
+    "installerFilename": "AeroDisk_1.2.0_x64-setup.exe",
     "url": "https://github.com/asdofficial/aerodisk/releases/latest/download/AeroDisk.exe",
-    "releasePage": "https://github.com/asdofficial/aerodisk/releases/tag/v1.1.1",
+    "releasePage": "https://github.com/asdofficial/aerodisk/releases/tag/v1.2.0",
     "checksumsUrl": "https://github.com/asdofficial/aerodisk/releases/latest/download/SHA256SUMS.txt",
     "portable": true
   },
@@ -24,12 +25,20 @@
   "requirements": {
     "os": "Windows 10 / Windows 11 (64-bit)",
     "runtime": "Microsoft Edge WebView2 (Built-in on Windows 11)",
-    "privileges": "Standard User"
+    "privileges": "Standard User (UAC only for optional System Optimizer & System Repair actions)"
   },
   "themes": [
     {
+      "id": "system",
+      "name": "Ikuti Sistem (Auto)"
+    },
+    {
+      "id": "dark",
+      "name": "Dark Mode"
+    },
+    {
       "id": "light",
-      "name": "Light",
+      "name": "Light Mode",
       "previewImage": "https://raw.githubusercontent.com/asdofficial/aerodisk/main/docs/images/preview_light.png"
     }
   ],
@@ -43,12 +52,12 @@
       "description": "Proportional storage map with floating tooltips and clear separation between user files, system/protected space, and free space."
     },
     {
-      "title": "Virtualized Storage Explorer",
-      "description": "Zero-rescan directory navigation with inline proportional size bars, sorting, extension filtering, and Windows Explorer integration."
+      "title": "Safe Cleanup Engine (Zero-TOCTOU)",
+      "description": "Four-tier safety classification, handle-based FileDispositionInfo deletion, honest Recycle Bin accounting, and local SQLite WAL audit logging."
     },
     {
-      "title": "Safe Cleanup Engine",
-      "description": "Four-tier safety classification, SHA-256 plan checksums, pre-execution disk revalidation, Recycle Bin support, and local SQLite audit logging."
+      "title": "Security Guard, Safe System Optimizer & System Repair",
+      "description": "Offline heuristic process/autostart auditor with Windows Defender integration, reversible device-aware Windows tweaks, and gated Event Log/DISM/SFC crash diagnostics."
     }
   ]
 }

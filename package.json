@@ -1,11 +1,11 @@
 {
   "name": "aerodisk",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "AeroDisk — Intelligent Windows Disk Analyzer & Safe Storage Manager",
   "license": "MIT",
-  "author": "asdofficial",
+  "author": "ASD Open Source Project",
   "homepage": "https://github.com/asdofficial/aerodisk",
   "repository": {
     "type": "git",

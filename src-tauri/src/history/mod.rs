@@ -23,6 +23,14 @@ impl AppDatabase {
     pub fn open_at(path: &Path) -> Result<Self, IpcError> {
         let conn =
             Connection::open(path).map_err(|e| IpcError::new("DB_OPEN_FAILED", e.to_string()))?;
+        conn.execute_batch(
+            "
+            PRAGMA journal_mode = WAL;
+            PRAGMA busy_timeout = 5000;
+            PRAGMA synchronous = NORMAL;
+            ",
+        )
+        .map_err(|e| IpcError::new("DB_PRAGMA_FAILED", e.to_string()))?;
         let db = Self {
             conn: Mutex::new(conn),
         };
@@ -66,6 +74,7 @@ impl AppDatabase {
                 skipped_count INTEGER NOT NULL,
                 failed_count INTEGER NOT NULL,
                 verified_reclaimed_bytes INTEGER NOT NULL,
+                moved_to_recycle_bytes INTEGER NOT NULL DEFAULT 0,
                 summary TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS tweak_backups (
@@ -76,7 +85,14 @@ impl AppDatabase {
             );
             ",
         )
-        .map_err(|e| IpcError::new("DB_SCHEMA_FAILED", e.to_string()))
+        .map_err(|e| IpcError::new("DB_SCHEMA_FAILED", e.to_string()))?;
+
+        // Idempotent migration for existing v1.0/v1.1 databases missing moved_to_recycle_bytes
+        let _ = conn.execute(
+            "ALTER TABLE cleanup_audit_log ADD COLUMN moved_to_recycle_bytes INTEGER NOT NULL DEFAULT 0",
+            [],
+        );
+        Ok(())
     }
 
     pub fn insert_scan_summary(&self, summary: &ScanSummary) -> Result<(), IpcError> {
@@ -165,7 +181,7 @@ impl AppDatabase {
             .lock()
             .map_err(|_| IpcError::new("DB_LOCK", "Database lock poisoned"))?;
         conn.execute(
-            "INSERT INTO cleanup_audit_log (audit_id, plan_id, executed_at, mode, succeeded_count, skipped_count, failed_count, verified_reclaimed_bytes, summary) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO cleanup_audit_log (audit_id, plan_id, executed_at, mode, succeeded_count, skipped_count, failed_count, verified_reclaimed_bytes, moved_to_recycle_bytes, summary) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 entry.audit_id,
                 entry.plan_id,
@@ -175,6 +191,7 @@ impl AppDatabase {
                 entry.skipped_count as i64,
                 entry.failed_count as i64,
                 entry.verified_reclaimed_bytes as i64,
+                entry.moved_to_recycle_bytes as i64,
                 entry.summary
             ],
         )
@@ -188,7 +205,7 @@ impl AppDatabase {
             .lock()
             .map_err(|_| IpcError::new("DB_LOCK", "Database lock poisoned"))?;
         let mut stmt = conn
-            .prepare("SELECT audit_id, plan_id, executed_at, mode, succeeded_count, skipped_count, failed_count, verified_reclaimed_bytes, summary FROM cleanup_audit_log ORDER BY executed_at DESC LIMIT ?1")
+            .prepare("SELECT audit_id, plan_id, executed_at, mode, succeeded_count, skipped_count, failed_count, verified_reclaimed_bytes, moved_to_recycle_bytes, summary FROM cleanup_audit_log ORDER BY executed_at DESC LIMIT ?1")
             .map_err(|e| IpcError::new("DB_QUERY_FAILED", e.to_string()))?;
         let rows = stmt
             .query_map(params![limit as i64], |row| {
@@ -207,7 +224,8 @@ impl AppDatabase {
                     skipped_count: row.get::<_, i64>(5)? as usize,
                     failed_count: row.get::<_, i64>(6)? as usize,
                     verified_reclaimed_bytes: row.get::<_, i64>(7)? as u64,
-                    summary: row.get(8)?,
+                    moved_to_recycle_bytes: row.get::<_, i64>(8)? as u64,
+                    summary: row.get(9)?,
                 })
             })
             .map_err(|e| IpcError::new("DB_QUERY_FAILED", e.to_string()))?;
@@ -360,13 +378,15 @@ mod tests {
             succeeded_count: 2,
             skipped_count: 0,
             failed_count: 0,
-            verified_reclaimed_bytes: 8192,
+            verified_reclaimed_bytes: 0,
+            moved_to_recycle_bytes: 8192,
             summary: "2 succeeded".into(),
         })
         .unwrap();
         let logs = db.list_audit_logs(10).unwrap();
         assert_eq!(logs.len(), 1);
-        assert_eq!(logs[0].verified_reclaimed_bytes, 8192);
+        assert_eq!(logs[0].verified_reclaimed_bytes, 0);
+        assert_eq!(logs[0].moved_to_recycle_bytes, 8192);
 
         db.save_tweak_backup("ram.disable_ndu", "2", true).unwrap();
         db.save_tweak_backup("ram.disable_ndu", "4", true).unwrap();
@@ -376,5 +396,17 @@ mod tests {
         assert_eq!(db.list_tweak_backup_ids().unwrap(), vec!["ram.disable_ndu"]);
         db.delete_tweak_backup("ram.disable_ndu").unwrap();
         assert!(db.get_tweak_backup("ram.disable_ndu").unwrap().is_none());
+    }
+
+    #[test]
+    fn enables_wal_mode_for_file_database() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        let db_path = tmp.path().join("aerodisk_wal.db");
+        let db = AppDatabase::open_at(&db_path).unwrap();
+        let conn = db.conn.lock().unwrap();
+        let mode: String = conn
+            .query_row("PRAGMA journal_mode;", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(mode.to_lowercase(), "wal");
     }
 }

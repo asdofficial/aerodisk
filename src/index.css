@@ -10,63 +10,40 @@
   code, pre, .font-mono {
     font-family: 'Cascadia Mono', Consolas, ui-monospace, SFMono-Regular, monospace;
   }
+
+  button, a, input, select {
+    transition-property: background-color, border-color, color, opacity, box-shadow, transform;
+    transition-duration: 150ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
+/* AeroDisk Compact Pro + Glass Ringan — Cobalt Blue Signature Accent */
 :root,
 [data-theme="light"] {
-  --aero-bg-main: #f8fafc;
-  --aero-bg-chrome: #f3f5f8;
-  --aero-bg-card: #ffffff;
-  --aero-bg-recessed: #eef2f6;
+  --aero-bg-main: #f6f8fb;
+  --aero-bg-chrome: rgba(242, 245, 249, 0.86);
+  --aero-bg-card: rgba(255, 255, 255, 0.92);
+  --aero-bg-recessed: rgba(235, 240, 246, 0.85);
   --aero-border: rgba(15, 23, 42, 0.08);
   --aero-border-strong: rgba(15, 23, 42, 0.14);
   --aero-accent: #2563eb;
   --aero-accent-hover: #1d4ed8;
-  --aero-accent-soft: rgba(37, 99, 235, 0.12);
+  --aero-accent-soft: rgba(37, 99, 235, 0.11);
   --aero-accent-text: #1d4ed8;
-  --aero-grid-pattern: none;
 }
 
 [data-theme="dark"] {
-  --aero-bg-main: #11151c;
-  --aero-bg-chrome: #0e1117;
-  --aero-bg-card: #161b24;
-  --aero-bg-recessed: #0c0f14;
+  --aero-bg-main: #101319;
+  --aero-bg-chrome: rgba(13, 16, 22, 0.88);
+  --aero-bg-card: rgba(21, 26, 35, 0.86);
+  --aero-bg-recessed: rgba(11, 14, 20, 0.85);
   --aero-border: rgba(255, 255, 255, 0.08);
   --aero-border-strong: rgba(255, 255, 255, 0.14);
   --aero-accent: #3b82f6;
   --aero-accent-hover: #2563eb;
   --aero-accent-soft: rgba(59, 130, 246, 0.16);
   --aero-accent-text: #60a5fa;
-  --aero-grid-pattern: none;
-}
-
-[data-theme="telemetry"] {
-  --aero-bg-main: #0b0e13;
-  --aero-bg-chrome: #080a0e;
-  --aero-bg-card: #12161e;
-  --aero-bg-recessed: #07090d;
-  --aero-border: #222731;
-  --aero-border-strong: #2f3746;
-  --aero-accent: #10b981;
-  --aero-accent-hover: #059669;
-  --aero-accent-soft: rgba(16, 185, 129, 0.15);
-  --aero-accent-text: #34d399;
-  --aero-grid-pattern: radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px);
-}
-
-[data-theme="carbon"] {
-  --aero-bg-main: #08090b;
-  --aero-bg-chrome: #050608;
-  --aero-bg-card: #111216;
-  --aero-bg-recessed: #060709;
-  --aero-border: #24262e;
-  --aero-border-strong: #343742;
-  --aero-accent: #f59e0b;
-  --aero-accent-hover: #d97706;
-  --aero-accent-soft: rgba(245, 158, 11, 0.15);
-  --aero-accent-text: #fbbf24;
-  --aero-grid-pattern: none;
 }
 
 .tabular-nums {
@@ -79,12 +56,12 @@
 
 .aero-chrome {
   background-color: var(--aero-bg-chrome);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
 }
 
 .aero-canvas {
   background-color: var(--aero-bg-main);
-  background-image: var(--aero-grid-pattern);
-  background-size: 24px 24px;
 }
 
 .aero-border {
@@ -96,11 +73,6 @@
   color: #ffffff;
 }
 
-[data-theme="carbon"] .aero-accent-btn,
-[data-theme="telemetry"] .aero-accent-btn {
-  color: #05130d;
-}
-
 .aero-accent-btn:hover {
   background-color: var(--aero-accent-hover);
 }
@@ -110,15 +82,19 @@
   color: var(--aero-accent-text);
 }
 
-/* Layered surface elevation */
+/* Layered translucent surface elevation (macOS-like soft depth) */
 .surface-card {
   background-color: var(--aero-bg-card);
   border: 1px solid var(--aero-border);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
 }
 
 .dark .surface-card {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .surface-recessed {

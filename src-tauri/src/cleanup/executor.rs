@@ -14,11 +14,32 @@ use crate::safety::is_hard_protected_path;
 
 use super::planner::StoredCleanupPlan;
 
+pub type CleanupProgressCallback = dyn Fn(usize, usize, &str) + Send + Sync;
+
+/// Computes `(verified_reclaimed_bytes, moved_to_recycle_bytes)` honestly by cleanup mode.
+/// Recycle Bin moves do NOT reclaim disk space until the user empties the Recycle Bin.
+pub(crate) fn account_deleted_bytes(mode: CleanupMode, allocated_bytes: u64) -> (u64, u64) {
+    match mode {
+        CleanupMode::RecycleBin => (0, allocated_bytes),
+        CleanupMode::PermanentDelete => (allocated_bytes, 0),
+    }
+}
+
 pub fn execute_cleanup_plan(
     stored: &StoredCleanupPlan,
     request: &ExecuteCleanupRequest,
     drive_discovery: &dyn DriveDiscovery,
     db: Option<&AppDatabase>,
+) -> Result<CleanupExecutionReport, IpcError> {
+    execute_cleanup_plan_with_progress(stored, request, drive_discovery, db, None)
+}
+
+pub fn execute_cleanup_plan_with_progress(
+    stored: &StoredCleanupPlan,
+    request: &ExecuteCleanupRequest,
+    drive_discovery: &dyn DriveDiscovery,
+    db: Option<&AppDatabase>,
+    on_progress: Option<&CleanupProgressCallback>,
 ) -> Result<CleanupExecutionReport, IpcError> {
     if !request.confirmed {
         return Err(IpcError::new(
@@ -43,14 +64,19 @@ pub fn execute_cleanup_plan(
         IpcError::new("INVALID_SCAN_ROOT", format!("Cannot canonicalize scan root: {e}"))
     })?;
 
-    let mut results = Vec::with_capacity(stored.targets.len());
+    let total_targets = stored.targets.len();
+    let mut results = Vec::with_capacity(total_targets);
     let mut succeeded_count = 0usize;
     let mut skipped_count = 0usize;
     let mut failed_count = 0usize;
     let mut verified_reclaimed_bytes = 0u64;
+    let mut moved_to_recycle_bytes = 0u64;
 
-    for target in &stored.targets {
+    for (idx, target) in stored.targets.iter().enumerate() {
         let path_str = target.path.to_string_lossy().to_string();
+        if let Some(cb) = on_progress {
+            cb(idx + 1, total_targets, &path_str);
+        }
 
         // 1. Revalidate existence & reparse status
         let meta = match std::fs::symlink_metadata(&target.path) {
@@ -144,7 +170,7 @@ pub fn execute_cleanup_plan(
             }
         }
 
-        // 5. Execute validated deletion with handle-based reparse verification
+        // 5. Execute validated deletion with handle-based anti-TOCTOU disposition
         let exec_res = match stored.mode {
             CleanupMode::RecycleBin => verify_not_reparse_handle(&canon_target, meta.is_dir())
                 .and_then(|()| trash::delete(&canon_target).map_err(|e| e.to_string())),
@@ -164,16 +190,18 @@ pub fn execute_cleanup_plan(
             Ok(()) => {
                 if !canon_target.exists() {
                     succeeded_count += 1;
-                    verified_reclaimed_bytes =
-                        verified_reclaimed_bytes.saturating_add(target.expected_allocated_bytes);
+                    let (reclaimed, recycled) =
+                        account_deleted_bytes(stored.mode, target.expected_allocated_bytes);
+                    verified_reclaimed_bytes = verified_reclaimed_bytes.saturating_add(reclaimed);
+                    moved_to_recycle_bytes = moved_to_recycle_bytes.saturating_add(recycled);
                     results.push(CleanupItemResult {
                         node_id: target.node_id,
                         path: path_str,
                         outcome: CleanupItemOutcome::Succeeded,
-                        reclaimed_bytes: target.expected_allocated_bytes,
+                        reclaimed_bytes: reclaimed,
                         message: match stored.mode {
-                            CleanupMode::RecycleBin => "Moved to Recycle Bin".to_string(),
-                            CleanupMode::PermanentDelete => "Permanently deleted".to_string(),
+                            CleanupMode::RecycleBin => "Dipindahkan ke Recycle Bin".to_string(),
+                            CleanupMode::PermanentDelete => "Dihapus permanen".to_string(),
                         },
                     });
                 } else {
@@ -207,7 +235,7 @@ pub fn execute_cleanup_plan(
     let audit_id = Uuid::new_v4().to_string();
     let executed_at = Utc::now().to_rfc3339();
     let recycle_bin_note = if stored.mode == CleanupMode::RecycleBin {
-        Some("Items were moved to the Windows Recycle Bin. Disk space is fully reclaimed once the Recycle Bin is emptied.".to_string())
+        Some("Item dipindahkan ke Recycle Bin Windows. Ruang disk baru benar-benar kembali (0 B freed sementara ini) setelah Recycle Bin dikosongkan.".to_string())
     } else {
         None
     };
@@ -222,8 +250,9 @@ pub fn execute_cleanup_plan(
             skipped_count,
             failed_count,
             verified_reclaimed_bytes,
+            moved_to_recycle_bytes,
             summary: format!(
-                "{succeeded_count} succeeded, {skipped_count} skipped, {failed_count} failed"
+                "{succeeded_count} berhasil, {skipped_count} dilewati, {failed_count} gagal"
             ),
         });
     }
@@ -238,10 +267,33 @@ pub fn execute_cleanup_plan(
         failed_count,
         estimated_bytes: stored.estimated_bytes,
         verified_reclaimed_bytes,
+        moved_to_recycle_bytes,
         remaining_free_bytes,
         recycle_bin_note,
         results,
     })
+}
+
+#[cfg(windows)]
+fn set_delete_disposition_on_handle(handle: *mut core::ffi::c_void) -> std::io::Result<()> {
+    use windows_sys::Win32::Storage::FileSystem::{
+        FileDispositionInfo, SetFileInformationByHandle, FILE_DISPOSITION_INFO,
+    };
+
+    let disp = FILE_DISPOSITION_INFO { DeleteFile: 1 };
+    let ok = unsafe {
+        SetFileInformationByHandle(
+            handle,
+            FileDispositionInfo,
+            (&disp as *const FILE_DISPOSITION_INFO).cast(),
+            std::mem::size_of::<FILE_DISPOSITION_INFO>() as u32,
+        ) != 0
+    };
+    if ok {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
 }
 
 #[cfg(windows)]
@@ -285,8 +337,14 @@ fn verify_not_reparse_handle(path: &Path, _is_dir: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Opens the file without following reparse points, verifies attributes and expected size
+/// on the live handle, then marks it for deletion directly via `SetFileInformationByHandle`
+/// (`FileDispositionInfo`) before closing the handle — eliminating the path-based TOCTOU race.
 #[cfg(windows)]
-fn verify_and_delete_file_no_reparse(path: &Path, expected_len: Option<u64>) -> Result<(), String> {
+pub(crate) fn verify_and_delete_file_no_reparse(
+    path: &Path,
+    expected_len: Option<u64>,
+) -> Result<(), String> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
@@ -319,23 +377,29 @@ fn verify_and_delete_file_no_reparse(path: &Path, expected_len: Option<u64>) -> 
         }
     }
 
+    set_delete_disposition_on_handle(file.as_raw_handle() as _)
+        .map_err(|e| format!("Handle-based delete failed: {e}"))?;
     drop(file);
-    std::fs::remove_file(path).map_err(|e| e.to_string())
+    Ok(())
 }
 
 #[cfg(not(windows))]
-fn verify_and_delete_file_no_reparse(path: &Path, _expected_len: Option<u64>) -> Result<(), String> {
+pub(crate) fn verify_and_delete_file_no_reparse(
+    path: &Path,
+    _expected_len: Option<u64>,
+) -> Result<(), String> {
     std::fs::remove_file(path).map_err(|e| e.to_string())
 }
 
+/// Opens the directory or reparse point without following it and deletes it directly via
+/// `SetFileInformationByHandle(FileDispositionInfo)` on the same handle (no TOCTOU window).
 #[cfg(windows)]
-fn delete_empty_dir_no_reparse(path: &Path) -> std::io::Result<()> {
+pub(crate) fn delete_empty_dir_no_reparse(path: &Path) -> std::io::Result<()> {
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Storage::FileSystem::{
-        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_REPARSE_POINT,
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
-        FILE_SHARE_READ, FILE_SHARE_WRITE,
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS,
+        FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
     };
 
     const ACCESS_DELETE: u32 = 0x0001_0000;
@@ -352,32 +416,37 @@ fn delete_empty_dir_no_reparse(path: &Path) -> std::io::Result<()> {
     if !ok {
         return Err(std::io::Error::last_os_error());
     }
-    if (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
-        return std::fs::remove_dir(path);
-    }
 
+    set_delete_disposition_on_handle(dir.as_raw_handle() as _)?;
     drop(dir);
-    std::fs::remove_dir(path)
+    Ok(())
 }
 
 #[cfg(not(windows))]
-fn delete_empty_dir_no_reparse(path: &Path) -> std::io::Result<()> {
+pub(crate) fn delete_empty_dir_no_reparse(path: &Path) -> std::io::Result<()> {
     std::fs::remove_dir(path)
 }
 
-/// Recursively deletes a directory without following any nested symlinks or reparse points.
-fn safe_remove_dir_all_no_reparse(dir: &Path) -> std::io::Result<()> {
+/// Recursively deletes a directory without following any nested symlinks or reparse points,
+/// validating `is_hard_protected_path` on every discovered child before touching it.
+pub(crate) fn safe_remove_dir_all_no_reparse(dir: &Path) -> std::io::Result<()> {
     let mut stack = vec![(dir.to_path_buf(), false)];
     while let Some((curr, visited)) = stack.pop() {
+        if let Some(reason) = is_hard_protected_path(&curr) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                format!("Blocked protected path during recursive cleanup: {reason}"),
+            ));
+        }
+
         let meta = std::fs::symlink_metadata(&curr)?;
         if meta.file_type().is_symlink() {
-            // Remove the link itself without descending into its target
-            let _ = std::fs::remove_dir(&curr).or_else(|_| std::fs::remove_file(&curr));
+            // Remove the link itself via handle disposition without descending into its target
+            delete_empty_dir_no_reparse(&curr)?;
             continue;
         }
         if !meta.is_dir() {
-            verify_and_delete_file_no_reparse(&curr, None)
-                .map_err(std::io::Error::other)?;
+            verify_and_delete_file_no_reparse(&curr, None).map_err(std::io::Error::other)?;
             continue;
         }
         if visited {
@@ -386,7 +455,14 @@ fn safe_remove_dir_all_no_reparse(dir: &Path) -> std::io::Result<()> {
             stack.push((curr.clone(), true));
             for entry in std::fs::read_dir(&curr)? {
                 let entry = entry?;
-                stack.push((entry.path(), false));
+                let child_path = entry.path();
+                if let Some(reason) = is_hard_protected_path(&child_path) {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::PermissionDenied,
+                        format!("Blocked protected child during traversal: {reason}"),
+                    ));
+                }
+                stack.push((child_path, false));
             }
         }
     }

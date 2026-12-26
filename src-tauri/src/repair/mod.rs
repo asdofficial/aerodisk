@@ -644,8 +644,9 @@ $events = @(Get-WinEvent -FilterHashtable @{ LogName='System'; Id=@(1001,41,55,7
   }
 })
 $dumps = @()
-if (Test-Path 'C:\Windows\Minidump') {
-  $dumps = @(Get-ChildItem -Path 'C:\Windows\Minidump' -Filter '*.dmp' -File | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 10 | ForEach-Object {
+$minidumpDir = Join-Path $env:SystemRoot 'Minidump'
+if (Test-Path $minidumpDir) {
+  $dumps = @(Get-ChildItem -Path $minidumpDir -Filter '*.dmp' -File | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 10 | ForEach-Object {
     [PSCustomObject]@{
       fileName = $_.Name
       path = $_.FullName
@@ -691,7 +692,7 @@ $disks = @(Get-PhysicalDisk | ForEach-Object {
 } | ConvertTo-Json -Depth 4 -Compress
 "#;
 
-        let output = std::process::Command::new("powershell.exe")
+        let output = std::process::Command::new(crate::windows_integration::powershell_exe())
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -807,25 +808,51 @@ pub fn run_repair_action(request: &RunRepairActionRequest) -> Result<RepairActio
 
         let timer = Instant::now();
         let uid = Uuid::new_v4().to_string();
-        let temp_dir = std::env::temp_dir();
-        let log_path = temp_dir.join(format!("aerodisk_repair_{uid}.log"));
-        let exit_path = temp_dir.join(format!("aerodisk_repair_{uid}.exit"));
+        let private_log_dir = std::env::var_os("LOCALAPPDATA")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("AeroDisk")
+            .join("repair-logs");
+        std::fs::create_dir_all(&private_log_dir).map_err(|e| {
+            IpcError::new(
+                "REPAIR_LOG_DIR_FAILED",
+                format!("Gagal menyiapkan folder log privat: {e}"),
+            )
+        })?;
+        if let Ok(meta) = std::fs::symlink_metadata(&private_log_dir) {
+            if meta.file_type().is_symlink() {
+                return Err(IpcError::new(
+                    "REPAIR_LOG_SYMLINK_BLOCKED",
+                    "Folder log privat tidak boleh berupa symlink/reparse point.",
+                ));
+            }
+        }
+        let log_path = private_log_dir.join(format!("repair_{uid}.log"));
+        let exit_path = private_log_dir.join(format!("repair_{uid}.exit"));
         let log_str = log_path.to_string_lossy().replace('\'', "''");
         let exit_str = exit_path.to_string_lossy().replace('\'', "''");
 
+        let sys32 = |exe: &str| {
+            crate::windows_integration::system32_exe(exe)
+                .to_string_lossy()
+                .replace('\'', "''")
+        };
+        let sys_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_string());
         let cmd_body = match request.action_id.as_str() {
-            "repair.dism_checkhealth" => "DISM.exe /Online /Cleanup-Image /CheckHealth",
-            "repair.dism_scanhealth" => "DISM.exe /Online /Cleanup-Image /ScanHealth",
-            "repair.dism_restorehealth" => "DISM.exe /Online /Cleanup-Image /RestoreHealth",
-            "repair.sfc_scannow" => "sfc.exe /scannow",
-            "repair.chkdsk_online_scan" => "chkdsk.exe C: /scan",
-            "repair.network_stack_reset" => {
-                "ipconfig.exe /flushdns; netsh.exe winsock reset"
-            }
+            "repair.dism_checkhealth" => format!("& '{}' /Online /Cleanup-Image /CheckHealth", sys32("DISM.exe")),
+            "repair.dism_scanhealth" => format!("& '{}' /Online /Cleanup-Image /ScanHealth", sys32("DISM.exe")),
+            "repair.dism_restorehealth" => format!("& '{}' /Online /Cleanup-Image /RestoreHealth", sys32("DISM.exe")),
+            "repair.sfc_scannow" => format!("& '{}' /scannow", sys32("sfc.exe")),
+            "repair.chkdsk_online_scan" => format!("& '{}' {} /scan", sys32("chkdsk.exe"), sys_drive),
+            "repair.network_stack_reset" => format!(
+                "& '{}' /flushdns; & '{}' winsock reset",
+                sys32("ipconfig.exe"),
+                sys32("netsh.exe")
+            ),
             "repair.toggle_fast_startup_off" => {
-                "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -Name 'HiberbootEnabled' -Type DWord -Value 0"
+                "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power' -Name 'HiberbootEnabled' -Type DWord -Value 0".to_string()
             }
-            "repair.reboot_to_uefi" => "shutdown.exe /r /fw /t 5",
+            "repair.reboot_to_uefi" => format!("& '{}' /r /fw /t 5", sys32("shutdown.exe")),
             _ => unreachable!(),
         };
 
@@ -833,8 +860,10 @@ pub fn run_repair_action(request: &RunRepairActionRequest) -> Result<RepairActio
             "$ErrorActionPreference = 'Continue'\n$out = & {{ {cmd_body} }} 2>&1 | Out-String\n$code = $LASTEXITCODE\nif ($null -eq $code) {{ $code = 0 }}\n[System.IO.File]::WriteAllText('{log_str}', $out, [System.Text.Encoding]::UTF8)\n[System.IO.File]::WriteAllText('{exit_str}', [string]$code, [System.Text.Encoding]::UTF8)\nexit $code"
         );
         let encoded = encode_powershell_utf16_base64(&inner_script);
+        let ps_exe = crate::windows_integration::powershell_exe();
+        let ps_exe_escaped = ps_exe.to_string_lossy().replace('\'', "''");
 
-        let check_admin = std::process::Command::new("powershell.exe")
+        let check_admin = std::process::Command::new(&ps_exe)
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -847,7 +876,7 @@ pub fn run_repair_action(request: &RunRepairActionRequest) -> Result<RepairActio
             .unwrap_or(false);
 
         let exec_ok = if check_admin {
-            std::process::Command::new("powershell.exe")
+            std::process::Command::new(&ps_exe)
                 .args([
                     "-NoProfile",
                     "-NonInteractive",
@@ -861,9 +890,9 @@ pub fn run_repair_action(request: &RunRepairActionRequest) -> Result<RepairActio
                 .is_ok()
         } else {
             let launcher = format!(
-                "$p = Start-Process powershell.exe -Verb RunAs -PassThru -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'; if ($null -eq $p) {{ exit 1 }}; exit 0"
+                "$p = Start-Process -FilePath '{ps_exe_escaped}' -Verb RunAs -PassThru -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'; if ($null -eq $p) {{ exit 1 }}; exit 0"
             );
-            let out = std::process::Command::new("powershell.exe")
+            let out = std::process::Command::new(&ps_exe)
                 .args([
                     "-NoProfile",
                     "-NonInteractive",
@@ -878,11 +907,17 @@ pub fn run_repair_action(request: &RunRepairActionRequest) -> Result<RepairActio
             out.status.success()
         };
 
-        let raw_log = std::fs::read_to_string(&log_path).unwrap_or_default();
-        let exit_code = std::fs::read_to_string(&exit_path)
-            .ok()
-            .and_then(|s| s.trim().parse::<i32>().ok())
-            .unwrap_or(if exec_ok { 0 } else { 1 });
+        let raw_log = match std::fs::symlink_metadata(&log_path) {
+            Ok(m) if !m.file_type().is_symlink() => std::fs::read_to_string(&log_path).unwrap_or_default(),
+            _ => String::new(),
+        };
+        let exit_code = match std::fs::symlink_metadata(&exit_path) {
+            Ok(m) if !m.file_type().is_symlink() => std::fs::read_to_string(&exit_path)
+                .ok()
+                .and_then(|s| s.trim().parse::<i32>().ok())
+                .unwrap_or(if exec_ok { 0 } else { 1 }),
+            _ => if exec_ok { 0 } else { 1 },
+        };
 
         let _ = std::fs::remove_file(&log_path);
         let _ = std::fs::remove_file(&exit_path);

@@ -128,8 +128,10 @@ fn permanent_cleanup_deletes_nested_directory() {
     let dir = tmp.path().join("cache_dir");
     let nested = dir.join("sub");
     fs::create_dir_all(&nested).unwrap();
-    let mut f = File::create(nested.join("item.bin")).unwrap();
-    f.write_all(&vec![3u8; 4096]).unwrap();
+    {
+        let mut f = File::create(nested.join("item.bin")).unwrap();
+        f.write_all(&vec![3u8; 4096]).unwrap();
+    }
 
     let scanner = StandardFilesystemScanner;
     let raw = scanner
@@ -176,5 +178,50 @@ fn permanent_cleanup_deletes_nested_directory() {
     .unwrap();
 
     assert_eq!(report.succeeded_count, 1, "report: {report:?}");
+    assert_eq!(report.verified_reclaimed_bytes, 4096);
+    assert_eq!(report.moved_to_recycle_bytes, 0);
     assert!(!dir.exists());
+}
+
+#[test]
+fn handle_disposition_deletes_file_and_blocks_protected_child_in_traversal() {
+    let tmp = TempDir::new().unwrap();
+    let lone = tmp.path().join("handle_delete_me.tmp");
+    {
+        let mut f = File::create(&lone).unwrap();
+        f.write_all(b"abcdef").unwrap();
+    }
+    // Wrong expected length must refuse deletion
+    let wrong_len = crate::cleanup::executor::verify_and_delete_file_no_reparse(&lone, Some(999));
+    assert!(wrong_len.is_err());
+    assert!(lone.exists());
+
+    // Exact expected length deletes via SetFileInformationByHandle(FileDispositionInfo)
+    crate::cleanup::executor::verify_and_delete_file_no_reparse(&lone, Some(6)).unwrap();
+    assert!(!lone.exists());
+
+    // Traversal must refuse directory containing a hard-protected child (.git)
+    let repo_dir = tmp.path().join("fake_project");
+    let git_dir = repo_dir.join(".git");
+    fs::create_dir_all(&git_dir).unwrap();
+    {
+        let mut head = File::create(git_dir.join("HEAD")).unwrap();
+        head.write_all(b"ref: refs/heads/main\n").unwrap();
+    }
+    let blocked = crate::cleanup::executor::safe_remove_dir_all_no_reparse(&repo_dir);
+    assert!(blocked.is_err());
+    assert!(git_dir.exists());
+}
+
+#[test]
+fn recycle_bin_vs_permanent_delete_bytes_accounting() {
+    let (reclaimed_rb, moved_rb) =
+        crate::cleanup::executor::account_deleted_bytes(CleanupMode::RecycleBin, 16_384);
+    assert_eq!(reclaimed_rb, 0);
+    assert_eq!(moved_rb, 16_384);
+
+    let (reclaimed_perm, moved_perm) =
+        crate::cleanup::executor::account_deleted_bytes(CleanupMode::PermanentDelete, 16_384);
+    assert_eq!(reclaimed_perm, 16_384);
+    assert_eq!(moved_perm, 0);
 }

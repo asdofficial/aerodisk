@@ -84,6 +84,7 @@ fn inspect_windows_metadata(
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{GetLastError, SetLastError};
     use windows_sys::Win32::Storage::FileSystem::{
         GetCompressedFileSizeW, GetFileInformationByHandle,
         BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_COMPRESSED, FILE_ATTRIBUTE_HIDDEN,
@@ -142,8 +143,9 @@ fn inspect_windows_metadata(
             .chain(std::iter::once(0))
             .collect();
         let mut high = 0u32;
+        unsafe { SetLastError(0) };
         let low = unsafe { GetCompressedFileSizeW(wide.as_ptr(), &mut high) };
-        if low == INVALID_FILE_SIZE {
+        if low == INVALID_FILE_SIZE && unsafe { GetLastError() } != 0 {
             align_to_cluster(logical_bytes, cluster_size)
         } else {
             (u64::from(high) << 32) | u64::from(low)

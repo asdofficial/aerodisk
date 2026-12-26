@@ -27,38 +27,38 @@ export function ErrorsDrawer() {
   const copyPath = async (p: string) => {
     try {
       await navigator.clipboard.writeText(p);
-      showToast('Copied path to clipboard');
+      showToast('Path disalin ke clipboard');
     } catch {
-      showToast('Clipboard unavailable');
+      showToast('Clipboard tidak tersedia');
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex justify-end bg-black/45 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Skipped items"
+      aria-label="Item yang dilewati"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           void openErrorsDrawer(false);
         }
       }}
     >
-      <div className="w-full max-w-xl h-full bg-white dark:bg-[#11151C] border-l border-slate-900/[0.08] dark:border-white/[0.08] flex flex-col shadow-2xl">
+      <div className="w-full max-w-xl h-full bg-white dark:bg-[#101319] border-l border-slate-900/[0.08] dark:border-white/[0.08] flex flex-col shadow-2xl">
         <div className="h-14 px-5 border-b border-slate-900/[0.08] dark:border-white/[0.07] flex items-center justify-between">
           <div>
             <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-              Skipped Items
+              Item Dilewati
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {total} protected or inaccessible {total === 1 ? 'item' : 'items'}
+              {total} item dilindungi atau tidak dapat diakses
             </p>
           </div>
           <button
             type="button"
             onClick={() => openErrorsDrawer(false)}
-            aria-label="Close drawer"
+            aria-label="Tutup panel"
             className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
           >
             <X className="w-4 h-4" />
@@ -81,7 +81,7 @@ export function ErrorsDrawer() {
                   className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer focus-visible:outline-2 focus-visible:outline-blue-600"
                 >
                   <Copy className="w-3 h-3" />
-                  Copy path
+                  Salin path
                 </button>
               </div>
               <div className="font-mono text-xs text-slate-800 dark:text-slate-200 break-all">

@@ -22,6 +22,8 @@ jobs:
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
@@ -30,6 +32,21 @@ jobs:
 
       - name: Install Dependencies
         run: npm ci
+
+      - name: TypeScript Typecheck Gate
+        run: npx tsc --noEmit
+
+      - name: Frontend Unit & UI Tests Gate
+        run: npx vitest run
+
+      - name: Frontend Production Build Gate
+        run: npm run build
+
+      - name: Rust Unit Tests Gate
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - name: Rust Clippy Strict Gate
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
       - name: Build Native Windows Executable & NSIS Installer
         run: npm run tauri build -- --bundles nsis

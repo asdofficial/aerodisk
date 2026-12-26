@@ -6,15 +6,16 @@ import { ipcClient } from '@/services/ipc';
 import { AboutView } from '@/views/AboutView';
 
 describe('AboutView', () => {
-  it('displays synchronized version, license, and GitHub links', async () => {
+  it('displays synchronized v1.2.0 version, ASD Open Source Project branding, and GitHub links', async () => {
     render(<AboutView />);
 
-    expect(await screen.findByText('v1.1.1')).toBeInTheDocument();
-    expect(screen.getAllByText(/MIT License/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/GitHub Repository/i)).toBeInTheDocument();
-    expect(screen.getByText(/Releases & Updates/i)).toBeInTheDocument();
-    expect(screen.getByText(/Changelog/i)).toBeInTheDocument();
-    expect(screen.getByText(/Report a Bug or Request Feature/i)).toBeInTheDocument();
+    expect(await screen.findByText('v1.2.0')).toBeInTheDocument();
+    expect(screen.getAllByText(/ASD Open Source Project/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Lisensi MIT/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Repositori GitHub/i)).toBeInTheDocument();
+    expect(screen.getByText(/Rilis & Pembaruan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Catatan Perubahan/i)).toBeInTheDocument();
+    expect(screen.getByText(/Laporkan Bug atau Saran Fitur/i)).toBeInTheDocument();
   });
 
   it('opens official GitHub URL when a link is clicked', async () => {
@@ -22,32 +23,39 @@ describe('AboutView', () => {
     const openSpy = vi.spyOn(ipcClient, 'openExternalUrl').mockResolvedValue(undefined);
     render(<AboutView />);
 
-    await user.click(screen.getByRole('button', { name: /GitHub Repository/i }));
+    await user.click(screen.getByRole('button', { name: /Repositori GitHub/i }));
     expect(openSpy).toHaveBeenCalledWith('https://github.com/asdofficial/aerodisk');
     openSpy.mockRestore();
   });
 
-  it('checks for updates and shows download action when newer version exists', async () => {
+  it('checks for updates and shows download, SHA256SUMS, and Authenticode note when newer version exists', async () => {
     const user = userEvent.setup();
     const checkSpy = vi.spyOn(ipcClient, 'checkForUpdates').mockResolvedValue({
-      currentVersion: '1.1.1',
-      latestVersion: '1.2.0',
+      currentVersion: '1.2.0',
+      latestVersion: '1.3.0',
       updateAvailable: true,
-      releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.2.0',
-      downloadUrl: 'https://github.com/asdofficial/aerodisk/releases/download/v1.2.0/AeroDisk.exe',
-      publishedAt: '2026-12-21T00:00:00Z',
-      releaseNotes: 'Faster scanning',
-      checkedAt: '2026-12-20T12:00:00Z',
+      releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.3.0',
+      downloadUrl: 'https://github.com/asdofficial/aerodisk/releases/download/v1.3.0/AeroDisk.exe',
+      checksumsUrl:
+        'https://github.com/asdofficial/aerodisk/releases/download/v1.3.0/SHA256SUMS.txt',
+      expectedSha256: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      authenticodeNote: 'Verifikasi SHA-256 terhadap SHA256SUMS.txt resmi.',
+      publishedAt: '2026-12-27T00:00:00Z',
+      releaseNotes: 'Pemindaian lebih cepat',
+      checkedAt: '2026-12-26T15:00:00Z',
     });
     const openSpy = vi.spyOn(ipcClient, 'openExternalUrl').mockResolvedValue(undefined);
 
     render(<AboutView />);
-    await user.click(screen.getByRole('button', { name: /Check for Updates/i }));
+    await user.click(screen.getByRole('button', { name: /Cek Update/i }));
 
-    expect(await screen.findByText(/AeroDisk v1\.2\.0 is available/i)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Download Update/i }));
+    expect(await screen.findByText(/AeroDisk v1\.3\.0 tersedia/i)).toBeInTheDocument();
+    expect(screen.getByText(/SHA-256 \(AeroDisk\.exe\): aaaa/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /SHA256SUMS\.txt/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Unduh Update/i }));
     expect(openSpy).toHaveBeenCalledWith(
-      'https://github.com/asdofficial/aerodisk/releases/download/v1.2.0/AeroDisk.exe',
+      'https://github.com/asdofficial/aerodisk/releases/download/v1.3.0/AeroDisk.exe',
     );
 
     checkSpy.mockRestore();
@@ -59,24 +67,27 @@ describe('AboutView', () => {
     const checkSpy = vi
       .spyOn(ipcClient, 'checkForUpdates')
       .mockResolvedValueOnce({
-        currentVersion: '1.1.1',
-        latestVersion: '1.1.1',
+        currentVersion: '1.2.0',
+        latestVersion: '1.2.0',
         updateAvailable: false,
-        releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.1.1',
+        releaseUrl: 'https://github.com/asdofficial/aerodisk/releases/tag/v1.2.0',
         downloadUrl: null,
+        checksumsUrl: null,
+        expectedSha256: null,
+        authenticodeNote: 'Verifikasi SHA-256.',
         publishedAt: '2026-12-26T00:00:00Z',
         releaseNotes: null,
-        checkedAt: '2026-12-26T07:00:00Z',
+        checkedAt: '2026-12-26T15:00:00Z',
       })
       .mockRejectedValueOnce(new Error('network error'));
 
     render(<AboutView />);
-    await user.click(screen.getByRole('button', { name: /Check for Updates/i }));
-    expect(await screen.findByText(/You're up to date \(v1\.1\.1\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Cek Update/i }));
+    expect(await screen.findByText(/Aplikasi sudah versi terbaru \(v1\.2\.0\)/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Check for Updates/i }));
-    expect(await screen.findByText(/Could not check for updates right now/i)).toBeInTheDocument();
-    expect(screen.queryByText(/You're up to date/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Cek Update/i }));
+    expect(await screen.findByText(/Gagal memeriksa pembaruan saat ini/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Aplikasi sudah versi terbaru/i)).not.toBeInTheDocument();
 
     checkSpy.mockRestore();
   });

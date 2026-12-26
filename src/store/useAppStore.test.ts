@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAppStore } from '@/store/useAppStore';
+import { parseThemeMode, resolveThemeMode, useAppStore } from '@/store/useAppStore';
 
 describe('useAppStore', () => {
   beforeEach(() => {
     useAppStore.getState().clearSyntheticFixture();
     useAppStore.getState().setActiveSection('overview');
+    useAppStore.getState().setTheme('system');
   });
 
   it('defaults to empty state in browser preview without fake live data', async () => {
@@ -33,14 +34,14 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().scanOptions.maxWorkers).toBe(1);
   });
 
-  it('validates empty scan target path and toggles theme', async () => {
+  it('validates empty scan target path and toggles resolved theme', async () => {
     useAppStore.getState().setCustomTargetPath('   ');
     await useAppStore.getState().startScan();
-    expect(useAppStore.getState().scanError).toBe('Select a drive or directory to scan.');
+    expect(useAppStore.getState().scanError).toBe('Pilih drive atau folder yang ingin di-scan.');
 
-    const initialTheme = useAppStore.getState().theme;
+    const initialResolved = useAppStore.getState().resolvedTheme;
     useAppStore.getState().toggleTheme();
-    expect(useAppStore.getState().theme).not.toBe(initialTheme);
+    expect(useAppStore.getState().resolvedTheme).not.toBe(initialResolved);
   });
 
   it('deletes scan history entry and clears cleanup state', async () => {
@@ -55,13 +56,44 @@ describe('useAppStore', () => {
     expect(useAppStore.getState().cleanupReport).toBeNull();
   });
 
-  it('applies telemetry and carbon themes with dark class and light without dark class', () => {
-    useAppStore.getState().setTheme('telemetry');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('telemetry');
+  it('supports system auto-theme (with dark fallback), dark/light modes, and migrates legacy themes', () => {
+    // Legacy themes migrate cleanly to dark
+    expect(parseThemeMode('telemetry')).toBe('dark');
+    expect(parseThemeMode('carbon')).toBe('dark');
+    expect(parseThemeMode('unknown')).toBe('system');
+
+    // System theme falls back to dark when matchMedia prefers dark or is unset
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('dark'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    expect(resolveThemeMode('system')).toBe('dark');
+    useAppStore.getState().setTheme('system');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme-pref')).toBe('system');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
 
-    useAppStore.getState().setTheme('carbon');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('carbon');
+    // System theme follows light when OS prefers light
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('light'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+
+    expect(resolveThemeMode('system')).toBe('light');
+    useAppStore.getState().setTheme('system');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    window.matchMedia = originalMatchMedia;
+
+    useAppStore.getState().setTheme('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.documentElement.classList.contains('dark')).toBe(true);
 
     useAppStore.getState().setTheme('light');

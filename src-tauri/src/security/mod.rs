@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use chrono::Utc;
@@ -82,6 +82,63 @@ const SUSPICIOUS_PATH_SEGMENTS: &[&str] = &[
     "\\downloads\\",
 ];
 
+const WRITABLE_WINDOWS_SUBDIRS: &[&str] = &[
+    "\\temp\\",
+    "\\tasks\\",
+    "\\tracing\\",
+    "\\debug\\",
+    "\\system32\\tasks\\",
+    "\\syswow64\\tasks\\",
+    "\\registration\\crmlog\\",
+    "\\system32\\spool\\drivers\\color\\",
+];
+
+fn normalize_dir_prefix(raw: &str) -> String {
+    let mut norm = raw.trim().replace('/', "\\").to_lowercase();
+    while norm.ends_with('\\') && norm.len() > 3 {
+        norm.pop();
+    }
+    norm
+}
+
+pub fn is_writable_windows_subdir(path_lower: &str, sys_root_lower: &str) -> bool {
+    let root = normalize_dir_prefix(sys_root_lower);
+    WRITABLE_WINDOWS_SUBDIRS
+        .iter()
+        .any(|sub| path_lower.starts_with(&format!("{root}{sub}")))
+}
+
+/// Returns true only for immutable core Windows directories that are NOT user-writable.
+pub fn is_immutable_windows_system_dir(path_lower: &str, sys_root_lower: &str) -> bool {
+    let root = normalize_dir_prefix(sys_root_lower);
+    if is_writable_windows_subdir(path_lower, &root) {
+        return false;
+    }
+    path_lower.starts_with(&format!("{root}\\system32\\"))
+        || path_lower.starts_with(&format!("{root}\\syswow64\\"))
+        || path_lower.starts_with(&format!("{root}\\winsxs\\"))
+}
+
+fn current_system_root_lower() -> String {
+    normalize_dir_prefix(&windows_integration::system_root_dir().to_string_lossy())
+}
+
+fn current_program_files_prefixes() -> Vec<String> {
+    let mut out = Vec::new();
+    for key in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Ok(val) = std::env::var(key) {
+            if !val.trim().is_empty() {
+                out.push(normalize_dir_prefix(&val));
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push("c:\\program files".to_string());
+        out.push("c:\\program files (x86)".to_string());
+    }
+    out
+}
+
 const SCRIPT_EXTENSIONS: &[&str] = &[".vbs", ".vbe", ".js", ".jse", ".hta", ".ps1", ".bat"];
 
 #[derive(Debug, Clone)]
@@ -116,6 +173,19 @@ pub fn evaluate_process(
     raw: &RawProcessRecord,
     endpoints: &[NetworkEndpointDto],
 ) -> ProcessAuditItem {
+    let sys_root = current_system_root_lower();
+    let prog_files = current_program_files_prefixes();
+    evaluate_process_with_roots(raw, endpoints, &sys_root, &prog_files)
+}
+
+pub fn evaluate_process_with_roots(
+    raw: &RawProcessRecord,
+    endpoints: &[NetworkEndpointDto],
+    system_root: &str,
+    program_files_roots: &[String],
+) -> ProcessAuditItem {
+    let sys_root = normalize_dir_prefix(system_root);
+    let sys_root_prefix = format!("{sys_root}\\");
     let name_lower = raw.name.to_lowercase();
     let path_lower = raw
         .path
@@ -150,15 +220,18 @@ pub fn evaluate_process(
         ));
     }
 
+    let in_writable_win_dir = is_writable_windows_subdir(&path_lower, &sys_root);
+
     if WINDOWS_CORE_BINARIES.contains(&name_lower.as_str())
         && !path_lower.is_empty()
-        && !path_lower.starts_with("c:\\windows\\")
+        && (!path_lower.starts_with(&sys_root_prefix) || in_writable_win_dir)
     {
         risk_level = SecurityRiskLevel::High;
         category = Some(SecurityFindingCategory::Masquerade);
         reasons.push(format!(
-            "Nama proses inti Windows ({}) berjalan di luar C:\\Windows\\",
-            raw.name
+            "Nama proses inti Windows ({}) berjalan di lokasi tidak sah ({})",
+            raw.name,
+            raw.path.as_deref().unwrap_or("unknown")
         ));
     }
 
@@ -176,13 +249,17 @@ pub fn evaluate_process(
         }
     }
 
-    let in_suspicious_dir = SUSPICIOUS_PATH_SEGMENTS
-        .iter()
-        .any(|seg| path_lower.contains(seg));
+    let in_suspicious_dir = in_writable_win_dir
+        || SUSPICIOUS_PATH_SEGMENTS
+            .iter()
+            .any(|seg| path_lower.contains(seg));
     let is_unsigned_or_invalid = matches!(
         raw.signature_status,
         SignatureStatus::Unsigned | SignatureStatus::Invalid
     );
+    let in_program_files = program_files_roots
+        .iter()
+        .any(|pf| path_lower.starts_with(&format!("{}\\", normalize_dir_prefix(pf))));
 
     if in_suspicious_dir && is_unsigned_or_invalid {
         if risk_level > SecurityRiskLevel::Medium {
@@ -190,21 +267,21 @@ pub fn evaluate_process(
             category = Some(SecurityFindingCategory::UnsignedBackground);
         }
         reasons.push(
-            "Executable tidak bertanda tangan digital (unsigned) dan berjalan dari folder sementara/Downloads"
+            "Executable tidak bertanda tangan digital (unsigned) dan berjalan dari folder sementara/writable Windows/Downloads"
                 .to_string(),
         );
     } else if is_unsigned_or_invalid
         && raw.memory_bytes > 400 * 1024 * 1024
         && !path_lower.is_empty()
-        && !path_lower.starts_with("c:\\windows\\")
-        && !path_lower.starts_with("c:\\program files")
+        && !is_immutable_windows_system_dir(&path_lower, &sys_root)
+        && !in_program_files
     {
         if risk_level > SecurityRiskLevel::Review {
             risk_level = SecurityRiskLevel::Review;
             category = Some(SecurityFindingCategory::UnsignedBackground);
         }
         reasons.push(
-            "Proses unsigned memakai RAM > 400 MB di luar folder Program Files / Windows"
+            "Proses unsigned memakai RAM > 400 MB di luar folder Program Files / sistem Windows"
                 .to_string(),
         );
     }
@@ -328,14 +405,13 @@ pub fn evaluate_persistence(raw: &RawPersistenceRecord) -> PersistenceAuditItem 
     }
 }
 
-pub fn compute_file_hash(raw_path: &str) -> Result<FileHashResult, IpcError> {
-    let clean = windows_integration::validate_local_path(raw_path, &[])?;
-    let meta = std::fs::metadata(&clean)
+fn compute_file_hash_canonical(clean: &Path) -> Result<FileHashResult, IpcError> {
+    let meta = std::fs::metadata(clean)
         .map_err(|e| IpcError::new("HASH_FAILED", format!("Cannot read file metadata: {e}")))?;
     if !meta.is_file() {
         return Err(IpcError::new("INVALID_FILE", "Target path is not a file"));
     }
-    let mut file = File::open(&clean)
+    let mut file = File::open(clean)
         .map_err(|e| IpcError::new("HASH_FAILED", format!("Cannot open file: {e}")))?;
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 65536];
@@ -356,8 +432,29 @@ pub fn compute_file_hash(raw_path: &str) -> Result<FileHashResult, IpcError> {
     })
 }
 
-pub fn scan_file_with_defender(raw_path: &str) -> Result<DefenderScanResult, IpcError> {
-    let clean = windows_integration::validate_local_path(raw_path, &[])?;
+pub fn compute_file_hash(
+    raw_path: &str,
+    allowed_roots: &[PathBuf],
+    allowed_exact_paths: &[PathBuf],
+) -> Result<FileHashResult, IpcError> {
+    let clean = windows_integration::validate_allowed_path(
+        raw_path,
+        allowed_roots,
+        allowed_exact_paths,
+    )?;
+    compute_file_hash_canonical(&clean)
+}
+
+pub fn scan_file_with_defender(
+    raw_path: &str,
+    allowed_roots: &[PathBuf],
+    allowed_exact_paths: &[PathBuf],
+) -> Result<DefenderScanResult, IpcError> {
+    let clean = windows_integration::validate_allowed_path(
+        raw_path,
+        allowed_roots,
+        allowed_exact_paths,
+    )?;
     let clean_str = clean.to_string_lossy().to_string();
 
     #[cfg(windows)]
@@ -570,12 +667,32 @@ Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.S
     })
   }
 }
+$sysRoot = ($env:SystemRoot).TrimEnd('\').ToLowerInvariant()
+$writableWinDirs = @(
+  ($sysRoot + '\temp\'),
+  ($sysRoot + '\tasks\'),
+  ($sysRoot + '\tracing\'),
+  ($sysRoot + '\debug\'),
+  ($sysRoot + '\system32\tasks\'),
+  ($sysRoot + '\syswow64\tasks\'),
+  ($sysRoot + '\registration\crmlog\'),
+  ($sysRoot + '\system32\spool\drivers\color\')
+)
 $coreSet = @('svchost.exe','csrss.exe','lsass.exe','smss.exe','wininit.exe','services.exe','explorer.exe','conhost.exe','runtimebroker.exe','taskhostw.exe','dwm.exe')
 $pathsToSign = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($pr in $procs) {
   if ($pr.path) {
-    $pl = $pr.path.ToLowerInvariant()
-    if (-not $pl.StartsWith('c:\windows\') -or ($coreSet -contains $pr.name.ToLowerInvariant())) {
+    $pl = $pr.path.Replace('/', '\').ToLowerInvariant()
+    $isWritableWin = $false
+    foreach ($wd in $writableWinDirs) {
+      if ($pl.StartsWith($wd)) { $isWritableWin = $true; break }
+    }
+    $isImmutableSys = (-not $isWritableWin) -and (
+      $pl.StartsWith($sysRoot + '\system32\') -or
+      $pl.StartsWith($sysRoot + '\syswow64\') -or
+      $pl.StartsWith($sysRoot + '\winsxs\')
+    )
+    if ($isWritableWin -or (-not $isImmutableSys) -or ($coreSet -contains $pr.name.ToLowerInvariant())) {
       [void]$pathsToSign.Add($pr.path)
     }
   }
@@ -586,7 +703,7 @@ foreach ($pe in $pers) {
   }
 }
 $sigs = @{}
-foreach ($sp in ($pathsToSign | Select-Object -First 120)) {
+foreach ($sp in ($pathsToSign | Select-Object -First 250)) {
   if (Test-Path $sp -PathType Leaf) {
     $sig = Get-AuthenticodeSignature -FilePath $sp
     $signer = $null
@@ -603,7 +720,7 @@ foreach ($sp in ($pathsToSign | Select-Object -First 120)) {
 } | ConvertTo-Json -Depth 5 -Compress
 "#;
 
-        let output = std::process::Command::new("powershell.exe")
+        let output = std::process::Command::new(windows_integration::powershell_exe())
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -660,17 +777,7 @@ foreach ($sp in ($pathsToSign | Select-Object -First 120)) {
                     .as_deref()
                     .and_then(|path| sig_lookup.get(&path.to_lowercase()))
                     .cloned()
-                    .unwrap_or_else(|| {
-                        if p.path
-                            .as_deref()
-                            .map(|s| s.to_lowercase().starts_with("c:\\windows\\"))
-                            .unwrap_or(false)
-                        {
-                            (SignatureStatus::Valid, Some("Microsoft Windows".to_string()))
-                        } else {
-                            (SignatureStatus::Unknown, None)
-                        }
-                    });
+                    .unwrap_or((SignatureStatus::Unknown, None));
 
                 let eps = tcp_by_pid.get(&p.pid).cloned().unwrap_or_default();
                 let mut item = evaluate_process(
@@ -692,10 +799,12 @@ foreach ($sp in ($pathsToSign | Select-Object -First 120)) {
                     SecurityRiskLevel::High | SecurityRiskLevel::Medium
                 ) {
                     if let Some(ref p_str) = item.path {
-                        if let Ok(meta) = std::fs::metadata(p_str) {
-                            if meta.len() <= 50 * 1024 * 1024 {
-                                if let Ok(h) = compute_file_hash(p_str) {
-                                    item.sha256 = Some(h.sha256);
+                        if let Ok(canon) = std::fs::canonicalize(p_str) {
+                            if let Ok(meta) = std::fs::metadata(&canon) {
+                                if meta.len() <= 50 * 1024 * 1024 {
+                                    if let Ok(h) = compute_file_hash_canonical(&canon) {
+                                        item.sha256 = Some(h.sha256);
+                                    }
                                 }
                             }
                         }
@@ -894,11 +1003,64 @@ mod tests {
     }
 
     #[test]
-    fn computes_exact_sha256_for_file() {
+    fn computes_exact_sha256_for_file_when_allowlisted() {
         let mut tmp = NamedTempFile::new().unwrap();
         tmp.write_all(b"aerodisk-security-test").unwrap();
-        let res = compute_file_hash(tmp.path().to_str().unwrap()).unwrap();
+        let path_buf = tmp.path().to_path_buf();
+
+        // Empty allowlist must be rejected (fail-closed)
+        assert!(compute_file_hash(tmp.path().to_str().unwrap(), &[], &[]).is_err());
+
+        let res = compute_file_hash(
+            tmp.path().to_str().unwrap(),
+            &[],
+            std::slice::from_ref(&path_buf),
+        )
+        .unwrap();
         assert_eq!(res.size_bytes, 22);
         assert_eq!(res.sha256.len(), 64);
+    }
+
+    #[test]
+    fn flags_unsigned_binary_in_system_root_temp_including_non_c_drive() {
+        let prog_files = vec!["d:\\program files".to_string()];
+
+        // Unsigned binary in %SystemRoot%\Temp on D: drive must be flagged Medium
+        let evil_temp = RawProcessRecord {
+            pid: 777,
+            parent_pid: 100,
+            name: "updater_helper.exe".to_string(),
+            path: Some("D:\\Windows\\Temp\\updater_helper.exe".to_string()),
+            command_line: None,
+            memory_bytes: 20 * 1024 * 1024,
+            cpu_seconds: 1.0,
+            signature_status: SignatureStatus::Unsigned,
+            signer_name: None,
+        };
+        let res = evaluate_process_with_roots(&evil_temp, &[], "D:\\Windows", &prog_files);
+        assert_eq!(res.risk_level, SecurityRiskLevel::Medium);
+        assert_eq!(res.category, Some(SecurityFindingCategory::UnsignedBackground));
+
+        // Core Windows binary masquerading inside %SystemRoot%\Temp must be flagged High
+        let fake_svchost = RawProcessRecord {
+            pid: 778,
+            parent_pid: 100,
+            name: "svchost.exe".to_string(),
+            path: Some("D:\\Windows\\Temp\\svchost.exe".to_string()),
+            command_line: None,
+            memory_bytes: 20 * 1024 * 1024,
+            cpu_seconds: 1.0,
+            signature_status: SignatureStatus::Unsigned,
+            signer_name: None,
+        };
+        let res_masq = evaluate_process_with_roots(&fake_svchost, &[], "D:\\Windows", &prog_files);
+        assert_eq!(res_masq.risk_level, SecurityRiskLevel::High);
+        assert_eq!(res_masq.category, Some(SecurityFindingCategory::Masquerade));
+
+        // Writable Windows dirs are never considered immutable system dirs
+        assert!(is_writable_windows_subdir("c:\\windows\\temp\\a.exe", "c:\\windows"));
+        assert!(!is_immutable_windows_system_dir("c:\\windows\\temp\\a.exe", "c:\\windows"));
+        assert!(!is_immutable_windows_system_dir("d:\\windows\\tasks\\b.exe", "d:\\windows"));
+        assert!(is_immutable_windows_system_dir("d:\\windows\\system32\\notepad.exe", "d:\\windows"));
     }
 }

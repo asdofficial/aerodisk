@@ -19,7 +19,8 @@ export interface AppInfo {
   targetArch: string;
 }
 
-export type ThemeMode = 'light' | 'dark' | 'telemetry' | 'carbon';
+export type ThemeMode = 'system' | 'dark' | 'light';
+export type ResolvedTheme = 'dark' | 'light';
 export type RuntimeMode = 'tauri' | 'browser-preview';
 
 export interface IpcError {
@@ -334,6 +335,7 @@ export interface CleanupExecutionReport {
   failedCount: number;
   estimatedBytes: number;
   verifiedReclaimedBytes: number;
+  movedToRecycleBytes: number;
   remainingFreeBytes: number | null;
   recycleBinNote: string | null;
   results: CleanupItemResult[];
@@ -356,6 +358,7 @@ export interface AuditLogEntry {
   skippedCount: number;
   failedCount: number;
   verifiedReclaimedBytes: number;
+  movedToRecycleBytes: number;
   summary: string;
 }
 
@@ -365,9 +368,19 @@ export interface UpdateCheckResult {
   updateAvailable: boolean;
   releaseUrl: string;
   downloadUrl: string | null;
+  checksumsUrl?: string | null;
+  expectedSha256?: string | null;
+  authenticodeNote?: string;
   publishedAt: string | null;
   releaseNotes: string | null;
   checkedAt: string;
+}
+
+export interface TaskProgressEvent {
+  task: string;
+  stage: string;
+  message: string;
+  percent: number | null;
 }
 
 export type SecurityRiskLevel = 'high' | 'medium' | 'review' | 'safe';

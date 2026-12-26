@@ -451,6 +451,8 @@ pub struct CleanupExecutionReport {
     pub failed_count: usize,
     pub estimated_bytes: u64,
     pub verified_reclaimed_bytes: u64,
+    #[serde(default)]
+    pub moved_to_recycle_bytes: u64,
     pub remaining_free_bytes: Option<u64>,
     pub recycle_bin_note: Option<String>,
     pub results: Vec<CleanupItemResult>,
@@ -469,7 +471,7 @@ pub struct AppSettings {
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
-            theme: "dark".to_string(),
+            theme: "system".to_string(),
             include_hidden: true,
             detect_hardlinks: true,
             max_workers: 4,
@@ -489,6 +491,8 @@ pub struct AuditLogEntry {
     pub skipped_count: usize,
     pub failed_count: usize,
     pub verified_reclaimed_bytes: u64,
+    #[serde(default)]
+    pub moved_to_recycle_bytes: u64,
     pub summary: String,
 }
 
@@ -511,9 +515,24 @@ pub struct UpdateCheckResult {
     pub update_available: bool,
     pub release_url: String,
     pub download_url: Option<String>,
+    #[serde(default)]
+    pub checksums_url: Option<String>,
+    #[serde(default)]
+    pub expected_sha256: Option<String>,
+    #[serde(default)]
+    pub authenticode_note: String,
     pub published_at: Option<String>,
     pub release_notes: Option<String>,
     pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskProgressEvent {
+    pub task: String,
+    pub stage: String,
+    pub message: String,
+    pub percent: Option<u8>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

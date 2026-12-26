@@ -28,12 +28,12 @@ describe('CleanupView', () => {
             category: 'windows',
             confidence: 'high',
             safetyLevel: 'protected',
-            explanation: 'Protected',
-            recommendedAction: 'Do not delete',
+            explanation: 'Dilindungi oleh sistem',
+            recommendedAction: 'Jangan dihapus langsung',
             cleanupEligible: false,
             preconditions: [],
             exclusions: [],
-            consequences: 'Breaks Windows',
+            consequences: 'Merusak Windows',
             requiresAppShutdown: null,
             nodeId: 1,
             path: 'C:\\Windows\\WinSxS',
@@ -48,7 +48,7 @@ describe('CleanupView', () => {
         scanId: 's1',
         planChecksum: 'chk',
         mode: 'permanentDelete',
-        createdAt: '2026-12-13T00:00:00Z',
+        createdAt: '2026-12-26T00:00:00Z',
         items: [
           {
             nodeId: 2,
@@ -61,7 +61,7 @@ describe('CleanupView', () => {
             eligible: true,
             blockReason: null,
             reason: 'Cache',
-            consequences: 'Regenerated',
+            consequences: 'Akan dibuat ulang otomatis',
             requiresAppShutdown: null,
             reversible: false,
           },
@@ -78,16 +78,43 @@ describe('CleanupView', () => {
 
     render(<CleanupView />);
 
-    const protectedCheckbox = screen.getByLabelText('Select WinSxS');
+    const protectedCheckbox = screen.getByLabelText('Pilih WinSxS');
     expect(protectedCheckbox).toBeDisabled();
-    expect(screen.getAllByText('Protected').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Dilindungi').length).toBeGreaterThanOrEqual(1);
 
-    await user.click(screen.getByRole('button', { name: /Confirm & Execute/i }));
-    expect(screen.getAllByText('Type DELETE to confirm permanent deletion.').length).toBeGreaterThanOrEqual(2);
+    await user.click(screen.getByRole('button', { name: /Konfirmasi & Jalankan/i }));
+    expect(
+      screen.getAllByText('Ketik DELETE untuk mengonfirmasi hapus permanen.').length,
+    ).toBeGreaterThanOrEqual(2);
     expect(executeSpy).not.toHaveBeenCalled();
 
     await user.type(screen.getByPlaceholderText('DELETE'), 'DELETE');
-    await user.click(screen.getByRole('button', { name: /Confirm & Execute/i }));
+    await user.click(screen.getByRole('button', { name: /Konfirmasi & Jalankan/i }));
     expect(executeSpy).toHaveBeenCalledWith(true, true);
+  });
+
+  it('displays movedToRecycleBytes separately from verifiedReclaimedBytes for Recycle Bin reports', () => {
+    useAppStore.setState({
+      cleanupReport: {
+        auditId: 'a1',
+        planId: 'p1',
+        executedAt: '2026-12-26T00:00:00Z',
+        mode: 'recycleBin',
+        succeededCount: 1,
+        skippedCount: 0,
+        failedCount: 0,
+        estimatedBytes: 4096,
+        verifiedReclaimedBytes: 0,
+        movedToRecycleBytes: 4096,
+        remainingFreeBytes: null,
+        recycleBinNote: 'Item dipindahkan ke Recycle Bin Windows.',
+        results: [],
+      },
+    });
+
+    render(<CleanupView />);
+    const reportRow = screen.getByText(/Dipindah ke Recycle Bin:/i);
+    expect(reportRow).toHaveTextContent('4.0 KB');
+    expect(reportRow).toHaveTextContent('Ruang kembali: 0 B');
   });
 });

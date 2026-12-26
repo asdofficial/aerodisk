@@ -14,6 +14,7 @@ import type {
   NavSection,
   RepairActionResult,
   RepairDiagnosticsSnapshot,
+  ResolvedTheme,
   RuntimeMode,
   ScanErrorEntry,
   ScanOptions,
@@ -25,6 +26,7 @@ import type {
   SortField,
   StorageNodeDto,
   SystemOptimizerSnapshot,
+  TaskProgressEvent,
   ThemeMode,
   TreemapNodeDto,
 } from '@/types/ipc';
@@ -33,7 +35,9 @@ interface AppState {
   runtimeMode: RuntimeMode;
   isSyntheticFixtureActive: boolean;
   theme: ThemeMode;
+  resolvedTheme: ResolvedTheme;
   activeSection: NavSection;
+  activeTaskProgress: TaskProgressEvent | null;
 
   drives: DriveInfo[];
   drivesLoading: boolean;
@@ -126,25 +130,48 @@ interface AppState {
   clearCleanupState: () => void;
 }
 
-function applyThemeToDom(theme: ThemeMode) {
-  if (typeof document !== 'undefined') {
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.classList.toggle('dark', theme !== 'light');
-  }
-}
-
-function parseThemeMode(raw: string): ThemeMode {
-  if (raw === 'light' || raw === 'dark' || raw === 'telemetry' || raw === 'carbon') {
-    return raw;
+export function resolveThemeMode(theme: ThemeMode): ResolvedTheme {
+  if (theme === 'light') return 'light';
+  if (theme === 'dark') return 'dark';
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    try {
+      return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
   }
   return 'dark';
 }
 
+function applyThemeToDom(theme: ThemeMode): ResolvedTheme {
+  const resolved = resolveThemeMode(theme);
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-theme', resolved);
+    document.documentElement.setAttribute('data-theme-pref', theme);
+    document.documentElement.classList.toggle('dark', resolved === 'dark');
+  }
+  return resolved;
+}
+
+export function parseThemeMode(raw: string): ThemeMode {
+  if (raw === 'system' || raw === 'light' || raw === 'dark') {
+    return raw;
+  }
+  if (raw === 'telemetry' || raw === 'carbon') {
+    return 'dark';
+  }
+  return 'system';
+}
+
+let systemThemeMediaBound = false;
+
 export const useAppStore = create<AppState>((set, get) => ({
   runtimeMode: isTauriRuntime() ? 'tauri' : 'browser-preview',
   isSyntheticFixtureActive: false,
-  theme: 'dark',
+  theme: 'system',
+  resolvedTheme: resolveThemeMode('system'),
   activeSection: 'overview',
+  activeTaskProgress: null,
 
   drives: [],
   drivesLoading: false,
@@ -208,7 +235,27 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeRepairId: null,
 
   initApp: async () => {
-    applyThemeToDom(get().theme);
+    const initialResolved = applyThemeToDom(get().theme);
+    set({ resolvedTheme: initialResolved });
+
+    if (
+      !systemThemeMediaBound &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
+      systemThemeMediaBound = true;
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onChange = () => {
+        if (get().theme === 'system') {
+          const nextResolved = applyThemeToDom('system');
+          set({ resolvedTheme: nextResolved });
+        }
+      };
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', onChange);
+      }
+    }
+
     const [settingsRes, historyRes, logsRes] = await Promise.allSettled([
       ipcClient.getSettings(),
       ipcClient.getScanHistory(),
@@ -218,9 +265,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (settingsRes.status === 'fulfilled' && settingsRes.value) {
       const s = settingsRes.value;
       const loadedTheme = parseThemeMode(s.theme);
-      applyThemeToDom(loadedTheme);
+      const resolved = applyThemeToDom(loadedTheme);
       set({
         theme: loadedTheme,
+        resolvedTheme: resolved,
         redactUsernameInExports: s.redactUsernameInExports,
         scanOptions: {
           ...get().scanOptions,
@@ -238,6 +286,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
 
     await get().loadDrives();
+    await ipcClient.subscribeTaskProgress((ev) => {
+      if (ev.stage === 'done') {
+        set({ activeTaskProgress: null });
+      } else {
+        set({ activeTaskProgress: ev });
+      }
+    });
     await ipcClient.subscribeScanEvents({
       onProgress: (ev) => {
         if (ev.scanId === get().activeScanId) {
@@ -311,7 +366,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   startScan: async (targetOverride) => {
     const targetPath = (targetOverride ?? get().customTargetPath).trim();
     if (!targetPath) {
-      set({ scanError: 'Select a drive or directory to scan.' });
+      set({ scanError: 'Pilih drive atau folder yang ingin di-scan.' });
       return;
     }
     set({
@@ -472,8 +527,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   setActiveSection: (section) => set({ activeSection: section }),
 
   setTheme: (next) => {
-    applyThemeToDom(next);
-    set({ theme: next });
+    const resolved = applyThemeToDom(next);
+    set({ theme: next, resolvedTheme: resolved });
     const { scanOptions, redactUsernameInExports } = get();
     void ipcClient.saveSettings({
       theme: next,
@@ -485,7 +540,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   toggleTheme: () => {
-    const next: ThemeMode = get().theme === 'light' ? 'dark' : 'light';
+    const next: ThemeMode = get().resolvedTheme === 'light' ? 'dark' : 'light';
     get().setTheme(next);
   },
 

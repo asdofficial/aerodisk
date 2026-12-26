@@ -62,7 +62,7 @@ export function CleanupView() {
     try {
       await createCleanupPlan(selectedIds, mode);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to create cleanup plan');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal membuat rencana pembersihan');
     }
   };
 
@@ -71,7 +71,7 @@ export function CleanupView() {
     setErrorMsg(null);
     const isPerm = cleanupPlan.mode === 'permanentDelete';
     if (isPerm && confirmText.trim().toUpperCase() !== 'DELETE') {
-      setErrorMsg('Type DELETE to confirm permanent deletion.');
+      setErrorMsg('Ketik DELETE untuk mengonfirmasi hapus permanen.');
       return;
     }
     try {
@@ -79,7 +79,7 @@ export function CleanupView() {
       setSelectedIds([]);
       setConfirmText('');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Cleanup execution failed');
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal menjalankan pembersihan');
     }
   };
 
@@ -91,14 +91,16 @@ export function CleanupView() {
             <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Safe Cleanup</h2>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Pembersihan Aman
+            </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Nothing is selected automatically, and protected system folders cannot be removed.
+              Tidak ada item yang dipilih otomatis, dan folder sistem yang dilindungi tidak bisa dihapus.
             </p>
           </div>
         </div>
         <div className="text-left sm:text-right shrink-0">
-          <div className="text-[11px] text-slate-500 dark:text-slate-400">Selected to free</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">Dipilih untuk dibersihkan</div>
           <div className="text-xl font-semibold tracking-tight tabular-nums text-slate-900 dark:text-white">
             {formatBytes(selectedBytes)}
           </div>
@@ -116,21 +118,31 @@ export function CleanupView() {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
               <CheckCircle2 className="w-4 h-4" />
-              Cleanup Complete
+              Pembersihan Selesai
             </h3>
             <button
               type="button"
               onClick={clearCleanupState}
               className="text-xs font-medium hover:underline cursor-pointer"
             >
-              Dismiss
+              Tutup
             </button>
           </div>
           <div className="text-xs tabular-nums text-slate-700 dark:text-slate-300">
-            Removed: <strong>{cleanupReport.succeededCount}</strong> · Skipped:{' '}
-            <strong>{cleanupReport.skippedCount}</strong> · Failed:{' '}
-            <strong>{cleanupReport.failedCount}</strong> · Freed:{' '}
-            <strong>{formatBytes(cleanupReport.verifiedReclaimedBytes)}</strong>
+            Berhasil: <strong>{cleanupReport.succeededCount}</strong> · Dilewati:{' '}
+            <strong>{cleanupReport.skippedCount}</strong> · Gagal:{' '}
+            <strong>{cleanupReport.failedCount}</strong> ·{' '}
+            {cleanupReport.mode === 'recycleBin' ? (
+              <>
+                Dipindah ke Recycle Bin:{' '}
+                <strong>{formatBytes(cleanupReport.movedToRecycleBytes)}</strong> (Ruang kembali:{' '}
+                <strong>{formatBytes(cleanupReport.verifiedReclaimedBytes)}</strong>)
+              </>
+            ) : (
+              <>
+                Ruang kembali: <strong>{formatBytes(cleanupReport.verifiedReclaimedBytes)}</strong>
+              </>
+            )}
           </div>
           {cleanupReport.recycleBinNote && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -145,10 +157,10 @@ export function CleanupView() {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
               <ShieldAlert className="w-4 h-4 text-amber-500" />
-              Review Cleanup ({cleanupPlan.eligibleCount} ready, {cleanupPlan.blockedCount} protected)
+              Tinjau Rencana ({cleanupPlan.eligibleCount} siap, {cleanupPlan.blockedCount} dilindungi)
             </h3>
             <span className="text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
-              Can be freed: {formatBytes(cleanupPlan.estimatedReclaimableBytes)}
+              Estimasi: {formatBytes(cleanupPlan.estimatedReclaimableBytes)}
             </span>
           </div>
 
@@ -173,7 +185,7 @@ export function CleanupView() {
           {cleanupPlan.mode === 'permanentDelete' && (
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-red-600 dark:text-red-400 block">
-                Type DELETE to confirm permanent deletion.
+                Ketik DELETE untuk mengonfirmasi hapus permanen.
               </label>
               <input
                 type="text"
@@ -192,14 +204,14 @@ export function CleanupView() {
               disabled={cleanupPlan.eligibleCount === 0}
               className="px-4 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
             >
-              Confirm &amp; Execute
+              Konfirmasi &amp; Jalankan
             </button>
             <button
               type="button"
               onClick={clearCleanupState}
               className="px-3.5 py-1.5 rounded-lg border border-slate-900/[0.1] dark:border-white/[0.1] text-xs font-medium cursor-pointer"
             >
-              Cancel
+              Batal
             </button>
           </div>
         </section>
@@ -208,14 +220,14 @@ export function CleanupView() {
       <section className="surface-card rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Suggested Cleanup
+            Saran Pembersihan
           </h3>
           <div className="flex items-center gap-2.5">
             <div className="inline-flex rounded-lg p-1 surface-recessed">
               <button
                 type="button"
                 onClick={() => setMode('recycleBin')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
                   mode === 'recycleBin'
                     ? 'bg-white dark:bg-[#1C2330] text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
@@ -226,30 +238,30 @@ export function CleanupView() {
               <button
                 type="button"
                 onClick={() => setMode('permanentDelete')}
-                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
                   mode === 'permanentDelete'
                     ? 'bg-white dark:bg-[#1C2330] text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Permanent Delete
+                Hapus Permanen
               </button>
             </div>
             <button
               type="button"
               onClick={handlePreview}
               disabled={runtimeMode !== 'tauri' || selectedIds.length === 0}
-              className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-white/[0.07] dark:disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-8 px-3.5 rounded-lg aero-accent-btn disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-white/[0.07] dark:disabled:text-slate-400 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Preview Cleanup ({selectedIds.length})
+              Pratinjau ({selectedIds.length})
             </button>
           </div>
         </div>
 
         {!detectionReport || detectionReport.findings.length === 0 ? (
           <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-            Scan a drive to find safe cleanup suggestions.
+            Jalankan scan drive untuk menemukan saran pembersihan yang aman.
           </div>
         ) : (
           <div className="divide-y divide-slate-900/[0.06] dark:divide-white/[0.06]">
@@ -264,7 +276,7 @@ export function CleanupView() {
                       disabled={locked}
                       checked={selectedIds.includes(f.nodeId)}
                       onChange={() => toggleId(f.nodeId)}
-                      aria-label={`Select ${f.displayName}`}
+                      aria-label={`Pilih ${f.displayName}`}
                       className="mt-1 h-4 w-4 rounded accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
                     />
                     <div className="w-7 h-7 rounded-md surface-recessed flex items-center justify-center shrink-0 mt-0.5">
@@ -291,7 +303,7 @@ export function CleanupView() {
                       {formatBytes(f.allocatedBytes)}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {formatCount(f.fileCount)} files
+                      {formatCount(f.fileCount)} file
                     </div>
                   </div>
                 </div>

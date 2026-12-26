@@ -19,6 +19,7 @@ export function App() {
   const activeSection = useAppStore((s) => s.activeSection);
   const initApp = useAppStore((s) => s.initApp);
   const toastMessage = useAppStore((s) => s.toastMessage);
+  const activeTaskProgress = useAppStore((s) => s.activeTaskProgress);
   const openErrorsDrawer = useAppStore((s) => s.openErrorsDrawer);
 
   useEffect(() => {
@@ -54,6 +55,20 @@ export function App() {
         </main>
       </div>
       <ErrorsDrawer />
+      {activeTaskProgress && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-64 z-40 px-3.5 py-2 rounded-lg surface-card text-xs font-medium flex items-center gap-2 text-slate-800 dark:text-slate-100 shadow-lg max-w-md"
+        >
+          <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0" />
+          <span className="truncate">{activeTaskProgress.message}</span>
+          {activeTaskProgress.percent !== null && (
+            <span className="tabular-nums text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+              {activeTaskProgress.percent}%
+            </span>
+          )}
+        </div>
+      )}
       {toastMessage && (
         <div
           role="status"

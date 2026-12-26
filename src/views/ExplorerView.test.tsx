@@ -12,8 +12,8 @@ describe('ExplorerView', () => {
   it('renders explorer toolbar, sort headers, and Inspector details', () => {
     render(<ExplorerView />);
 
-    expect(screen.getByLabelText('Filter current folder')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Size/i })).toBeInTheDocument();
-    expect(screen.getByText('Selected Item')).toBeInTheDocument();
+    expect(screen.getByLabelText('Filter folder saat ini')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ukuran/i })).toBeInTheDocument();
+    expect(screen.getByText('Item Terpilih')).toBeInTheDocument();
   });
 });

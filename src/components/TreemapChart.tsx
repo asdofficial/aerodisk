@@ -55,7 +55,7 @@ export function TreemapChart({ items, onDrillDown }: Props) {
       >
         {rects.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-            No items to display.
+            Belum ada item untuk ditampilkan.
           </div>
         ) : (
           rects.map((r, idx) => {
@@ -127,9 +127,9 @@ export function TreemapChart({ items, onDrillDown }: Props) {
               <span>{formatPercent(hovered.item.percentOfParent)}</span>
             </div>
             <div className="flex items-center justify-between text-[10px] text-slate-400">
-              <span>{formatCount(hovered.item.fileCount)} files</span>
+              <span>{formatCount(hovered.item.fileCount)} file</span>
               {hovered.item.kind === 'directory' && !hovered.item.isOtherBucket && (
-                <span className="text-blue-300">Click to open</span>
+                <span className="text-blue-300">Klik untuk buka</span>
               )}
             </div>
           </div>

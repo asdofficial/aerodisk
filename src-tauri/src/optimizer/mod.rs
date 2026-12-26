@@ -373,7 +373,7 @@ $pwr = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power\PowerThro
 } | ConvertTo-Json -Compress
 "#;
 
-        let output = std::process::Command::new("powershell.exe")
+        let output = std::process::Command::new(crate::windows_integration::powershell_exe())
             .args([
                 "-NoProfile",
                 "-NonInteractive",
@@ -451,9 +451,11 @@ fn run_ps_script(script: &str, needs_admin: bool, is_already_admin: bool) -> Res
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+        let ps_exe = crate::windows_integration::powershell_exe();
+        let ps_exe_escaped = ps_exe.to_string_lossy().replace('\'', "''");
         let encoded = encode_powershell_utf16_base64(script);
         if !needs_admin || is_already_admin {
-            let out = std::process::Command::new("powershell.exe")
+            let out = std::process::Command::new(&ps_exe)
                 .args([
                     "-NoProfile",
                     "-NonInteractive",
@@ -472,9 +474,9 @@ fn run_ps_script(script: &str, needs_admin: bool, is_already_admin: bool) -> Res
             Ok(())
         } else {
             let launcher = format!(
-                "$p = Start-Process powershell.exe -Verb RunAs -PassThru -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'; if ($null -eq $p) {{ exit 1 }}; exit $p.ExitCode"
+                "$p = Start-Process -FilePath '{ps_exe_escaped}' -Verb RunAs -PassThru -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{encoded}'; if ($null -eq $p) {{ exit 1 }}; exit $p.ExitCode"
             );
-            let out = std::process::Command::new("powershell.exe")
+            let out = std::process::Command::new(&ps_exe)
                 .args([
                     "-NoProfile",
                     "-NonInteractive",

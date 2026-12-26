@@ -53,6 +53,7 @@ import type {
   StartScanRequest,
   StorageNodeDto,
   SystemOptimizerSnapshot,
+  TaskProgressEvent,
   TreemapResponse,
   TweakActionResult,
 } from '@/types/ipc';
@@ -321,6 +322,10 @@ export const ipcClient = {
       updateAvailable: false,
       releaseUrl: GITHUB_RELEASES_URL,
       downloadUrl: null,
+      checksumsUrl: `${GITHUB_RELEASES_URL}/latest/download/SHA256SUMS.txt`,
+      expectedSha256: null,
+      authenticodeNote:
+        'Build open-source GitHub Releases belum ditandatangani sertifikat EV/Authenticode berbayar. Verifikasi SHA-256 terhadap SHA256SUMS.txt sebelum menjalankan file unduhan.',
       publishedAt: null,
       releaseNotes: null,
       checkedAt: new Date().toISOString(),
@@ -412,6 +417,18 @@ export const ipcClient = {
     unsubs.push(await listen<{ code: string; message: string }>('scan:error', (e) => handlers.onError(e.payload)));
     return () => {
       unsubs.forEach((u) => u());
+    };
+  },
+
+  async subscribeTaskProgress(
+    onProgress: (ev: TaskProgressEvent) => void,
+  ): Promise<() => void> {
+    if (!isTauriRuntime()) {
+      return () => {};
+    }
+    const unsub = await listen<TaskProgressEvent>('task:progress', (e) => onProgress(e.payload));
+    return () => {
+      unsub();
     };
   },
 };

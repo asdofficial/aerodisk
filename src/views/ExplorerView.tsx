@@ -47,7 +47,7 @@ export function ExplorerView() {
   if (!scanSummary || !explorerNode) {
     return (
       <div className="p-12 text-center text-sm text-slate-500 dark:text-slate-400">
-        Scan a drive to explore your folders and files.
+        Jalankan scan drive terlebih dahulu untuk menjelajahi folder dan file Anda.
       </div>
     );
   }
@@ -60,9 +60,9 @@ export function ExplorerView() {
   const copyPath = async (p: string) => {
     try {
       await navigator.clipboard.writeText(p);
-      showToast('Copied path to clipboard');
+      showToast('Path disalin ke clipboard');
     } catch {
-      showToast('Clipboard unavailable');
+      showToast('Clipboard tidak tersedia');
     }
   };
 
@@ -81,13 +81,13 @@ export function ExplorerView() {
   return (
     <div className="h-full flex flex-col">
       {/* Breadcrumbs & Toolbar */}
-      <div className="p-3.5 border-b border-slate-900/[0.08] dark:border-white/[0.07] bg-white/60 dark:bg-[#161B24]/60 space-y-2.5">
+      <div className="p-3.5 border-b aero-border aero-chrome space-y-2.5">
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
             disabled={explorerNode.parentId === null}
             onClick={() => explorerNode.parentId !== null && navigateToNode(explorerNode.parentId)}
-            aria-label="Go to parent folder"
+            aria-label="Naik ke folder induk"
             className="p-1.5 rounded-md border border-slate-900/[0.1] dark:border-white/[0.1] disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
           >
             <ArrowUp className="w-3.5 h-3.5" />
@@ -116,8 +116,8 @@ export function ExplorerView() {
               type="text"
               value={search}
               onChange={(e) => setExplorerSearch(e.target.value)}
-              placeholder="Filter current folder..."
-              aria-label="Filter current folder"
+              placeholder="Filter folder ini..."
+              aria-label="Filter folder saat ini"
               className="w-full h-8 pl-8 pr-3 rounded-lg surface-recessed text-xs focus:outline-2 focus:outline-blue-600"
             />
           </div>
@@ -125,10 +125,10 @@ export function ExplorerView() {
           <select
             value={extension}
             onChange={(e) => setExplorerExtension(e.target.value)}
-            aria-label="Filter by extension"
+            aria-label="Filter berdasarkan ekstensi"
             className="h-8 px-2.5 rounded-lg surface-recessed text-xs"
           >
-            <option value="">All file types</option>
+            <option value="">Semua tipe file</option>
             {extensions.map((ext) => (
               <option key={ext} value={ext}>
                 .{ext}
@@ -137,7 +137,7 @@ export function ExplorerView() {
           </select>
 
           <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-            {formatCount(totalCount)} {totalCount === 1 ? 'item' : 'items'}
+            {formatCount(totalCount)} item
           </span>
         </div>
       </div>
@@ -146,13 +146,13 @@ export function ExplorerView() {
       <div className="flex-1 min-h-0 flex">
         <div className="flex-1 min-w-0 overflow-x-auto flex flex-col">
           <div className="min-w-[540px] flex-1 min-h-0 flex flex-col">
-            <div className="grid grid-cols-12 gap-2 px-4 py-2 border-b border-slate-900/[0.08] dark:border-white/[0.07] bg-slate-100/70 dark:bg-[#0E1117]">
-              <div className="col-span-5">{renderSortHeader('Name', 'name')}</div>
-              <div className="col-span-4">{renderSortHeader('Size', 'allocatedBytes', true)}</div>
+            <div className="grid grid-cols-12 gap-2 px-4 py-2 border-b aero-border bg-slate-100/70 dark:bg-[#0D1016]">
+              <div className="col-span-5">{renderSortHeader('Nama', 'name')}</div>
+              <div className="col-span-4">{renderSortHeader('Ukuran', 'allocatedBytes', true)}</div>
               <div className="col-span-1 flex items-center justify-end text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Share
+                Porsi
               </div>
-              <div className="col-span-2">{renderSortHeader('Items', 'fileCount', true)}</div>
+              <div className="col-span-2">{renderSortHeader('Jumlah File', 'fileCount', true)}</div>
             </div>
 
             <div ref={parentRef} className="flex-1 overflow-y-auto">
@@ -207,7 +207,7 @@ export function ExplorerView() {
                         </span>
                         {item.isHidden && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] text-slate-600 dark:text-slate-300 shrink-0">
-                            Hidden
+                            Tersembunyi
                           </span>
                         )}
                       </div>
@@ -238,10 +238,10 @@ export function ExplorerView() {
 
         {/* Inspector Panel */}
         {selectedNode && (
-          <aside className="w-80 shrink-0 border-l border-slate-900/[0.08] dark:border-white/[0.07] bg-white/70 dark:bg-[#0E1117] p-4 space-y-4 overflow-y-auto">
+          <aside className="w-80 shrink-0 border-l aero-border aero-chrome p-4 space-y-4 overflow-y-auto">
             <div>
               <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                Selected Item
+                Item Terpilih
               </div>
               <div className="mt-1 text-sm font-semibold break-words text-slate-900 dark:text-white">
                 {selectedNode.name}
@@ -253,25 +253,25 @@ export function ExplorerView() {
 
             <div className="p-3 rounded-lg surface-recessed space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Used on disk</span>
+                <span className="text-slate-500 dark:text-slate-400">Terpakai di disk</span>
                 <span className="font-semibold tabular-nums">
                   {formatBytes(selectedNode.allocatedBytes)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Logical size</span>
+                <span className="text-slate-500 dark:text-slate-400">Ukuran logis</span>
                 <span className="tabular-nums">{formatBytes(selectedNode.logicalBytes)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Share of folder</span>
+                <span className="text-slate-500 dark:text-slate-400">Porsi folder</span>
                 <span className="tabular-nums">{formatPercent(selectedNode.percentOfParent)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Share of drive</span>
+                <span className="text-slate-500 dark:text-slate-400">Porsi drive</span>
                 <span className="tabular-nums">{formatPercent(selectedNode.percentOfVolume)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Modified</span>
+                <span className="text-slate-500 dark:text-slate-400">Diubah</span>
                 <span>{formatUnixTimestamp(selectedNode.modifiedAt)}</span>
               </div>
             </div>
@@ -279,12 +279,12 @@ export function ExplorerView() {
             <div className="flex flex-wrap gap-1.5">
               {selectedNode.isHidden && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] bg-slate-200/80 dark:bg-white/[0.08]">
-                  Hidden
+                  Tersembunyi
                 </span>
               )}
               {selectedNode.isSystem && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] bg-amber-500/15 text-amber-800 dark:text-amber-300">
-                  System
+                  Sistem
                 </span>
               )}
               {selectedNode.isCloudPlaceholder && (
@@ -299,19 +299,19 @@ export function ExplorerView() {
               )}
               {selectedNode.isReparsePoint && (
                 <span className="px-2 py-0.5 rounded-full text-[11px] bg-purple-500/15 text-purple-800 dark:text-purple-300">
-                  System link
+                  Tautan sistem
                 </span>
               )}
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-900/[0.08] dark:border-white/[0.07]">
+            <div className="space-y-2 pt-2 border-t aero-border">
               {selectedNode.kind === 'directory' && selectedNode.id !== explorerNode.id && (
                 <button
                   type="button"
                   onClick={() => navigateToNode(selectedNode.id)}
-                  className="w-full h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer"
+                  className="w-full h-8 rounded-lg aero-accent-btn text-xs font-medium cursor-pointer"
                 >
-                  Open Folder
+                  Buka Folder
                 </button>
               )}
               <button
@@ -320,7 +320,7 @@ export function ExplorerView() {
                 className="w-full h-8 rounded-lg border border-slate-900/[0.1] dark:border-white/[0.1] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
-                Copy Path
+                Salin Path
               </button>
               {isTauriRuntime() && (
                 <button
@@ -329,7 +329,7 @@ export function ExplorerView() {
                   className="w-full h-8 rounded-lg border border-slate-900/[0.1] dark:border-white/[0.1] text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-white/[0.06] cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
-                  Reveal in Explorer
+                  Tampilkan di Explorer
                 </button>
               )}
             </div>

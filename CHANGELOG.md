@@ -5,6 +5,20 @@ All notable changes to **AeroDisk** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-26
+
+### Security & Reliability
+- **Zero-TOCTOU Permanent Delete**: Replaced path-based post-drop deletion in `src-tauri/src/cleanup/executor.rs` with handle-based `SetFileInformationByHandle(..., FileDispositionInfo, ...)` before handle closure, and added recursive `is_hard_protected_path` checks on every child directory/file during traversal.
+- **Closed Security Guard `%SystemRoot%\Temp` Bypass**: Resolved `%SystemRoot%` and `%ProgramFiles%` dynamically instead of hardcoding `C:\Windows`, enforced Authenticode verification for user-writable Windows directories (`%SystemRoot%\Temp`, `%SystemRoot%\Tasks`, etc.), and removed fabricated `SignatureStatus::Valid` fallbacks.
+- **Fail-Closed Path Allowlisting & Private Repair Logs**: Hardened `validate_local_path` / `validate_allowed_path` to fail closed on empty allowlists, scoped `reveal_security_path` / `compute_file_hash` / `scan_file_with_defender` to active scan roots + latest security audit paths, invoked `powershell.exe` / `explorer.exe` / `rundll32.exe` / `DISM` / `sfc` / `chkdsk` via full `%SystemRoot%\System32` paths, and moved elevated repair logs from `%TEMP%` to private `%LOCALAPPDATA%\AeroDisk\repair-logs\`.
+- **Non-Blocking Async Commands**: Converted 11 heavy Tauri IPC commands (`execute_cleanup_plan_cmd`, `check_for_updates`, `run_security_audit`, `scan_file_with_defender`, `compute_file_hash`, `reveal_security_path`, `get_system_optimizer_state`, `apply_system_tweak`, `restore_system_tweak`, `get_system_repair_diagnostics`, `run_repair_action`) to `async fn` with `tauri::async_runtime::spawn_blocking` and `task:progress` events.
+- **Win32 Compressed Size Edge Case**: Fixed `GetCompressedFileSizeW` error check in `win_meta.rs` to verify `GetLastError() != 0` when `low == INVALID_FILE_SIZE`.
+
+### Changed
+- **Honest Recycle Bin Accounting**: Tracked Recycle Bin moves separately as `movedToRecycleBytes` while keeping `verifiedReclaimedBytes = 0` until emptied, persisted in SQLite (`WAL` + `busy_timeout=5000`).
+- **Indonesian Compact Pro UI & Auto System Theme**: Unified all views into natural Indonesian, added 3-step onboarding on empty Overview, added `system` auto-theme (fallback Dark Mode) + Cobalt Blue signature accent with light glass surfaces, upgraded to seamless 36px Antigravity-style `TitleBar` with sharp SVG window controls and quick theme toggle, and aligned branding under **ASD Open Source Project**.
+- **Release Pipeline & Updater Integrity**: Added mandatory TypeScript, Vitest, Rust test, and strict Clippy gates to `.github/workflows/release.yml`, surfaced official `SHA256SUMS.txt` hash and honest Authenticode status in About updater, and enabled optimized `[profile.release]` (`strip`, `lto = "thin"`, `codegen-units = 1`, `panic = "abort"`).
+
 ## [1.1.1] - 2026-12-26
 
 ### Fixed

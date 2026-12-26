@@ -2,8 +2,8 @@ import pkg from '../../package.json';
 
 export const APP_VERSION = pkg.version;
 export const APP_NAME = 'AeroDisk';
-export const APP_TAGLINE = 'Fast, safe storage analyzer for Windows';
-export const APP_AUTHOR = 'asdofficial';
+export const APP_TAGLINE = 'Analisis penyimpanan & pembersih aman untuk Windows';
+export const APP_AUTHOR = 'ASD Open Source Project';
 export const APP_LICENSE = 'MIT';
 
 export const GITHUB_REPO_URL = 'https://github.com/asdofficial/aerodisk';

@@ -5,9 +5,9 @@ import { useAppStore } from '@/store/useAppStore';
 import type { ThemeMode } from '@/types/ipc';
 
 const SPEED_PRESETS = [
-  { label: 'Eco', workers: 2 },
-  { label: 'Balanced', workers: 4 },
-  { label: 'Fast', workers: 8 },
+  { label: 'Hemat', workers: 2 },
+  { label: 'Seimbang', workers: 4 },
+  { label: 'Cepat', workers: 8 },
 ];
 
 const THEME_CARDS: {
@@ -18,32 +18,25 @@ const THEME_CARDS: {
   accentPreview: string;
 }[] = [
   {
-    id: 'light',
-    name: 'Nordic Light',
-    desc: 'Clean daylight workspace',
-    bgPreview: 'bg-[#F8FAFC] border-slate-300',
-    accentPreview: 'bg-blue-600',
-  },
-  {
-    id: 'dark',
-    name: 'Graphite Dark',
-    desc: 'Balanced low-glare slate',
-    bgPreview: 'bg-[#11151C] border-slate-700',
+    id: 'system',
+    name: 'Ikuti Sistem',
+    desc: 'Otomatis ikut Windows (fallback Dark Mode)',
+    bgPreview: 'bg-gradient-to-r from-[#101319] via-[#101319] to-[#F6F8FB] border-slate-500/40',
     accentPreview: 'bg-blue-500',
   },
   {
-    id: 'telemetry',
-    name: 'Telemetry Deck',
-    desc: 'Precision grid & signal emerald',
-    bgPreview: 'bg-[#0B0E13] border-emerald-500/40',
-    accentPreview: 'bg-emerald-500',
+    id: 'dark',
+    name: 'Dark Mode',
+    desc: 'Graphite netral nyaman di mata',
+    bgPreview: 'bg-[#101319] border-slate-700',
+    accentPreview: 'bg-blue-500',
   },
   {
-    id: 'carbon',
-    name: 'Obsidian Carbon',
-    desc: 'Pitch carbon & warm amber',
-    bgPreview: 'bg-[#08090B] border-amber-500/40',
-    accentPreview: 'bg-amber-500',
+    id: 'light',
+    name: 'Light Mode',
+    desc: 'Terang bersih untuk siang hari',
+    bgPreview: 'bg-[#F6F8FB] border-slate-300',
+    accentPreview: 'bg-blue-600',
   },
 ];
 
@@ -59,12 +52,12 @@ export function SettingsView() {
     <div className="p-6 space-y-5 max-w-3xl mx-auto">
       <section className="surface-card rounded-xl p-5 space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Appearance</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Tampilan</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Choose a precision surface theme for AeroDisk.
+            Atur tema AeroDisk dengan aksen khas Cobalt Blue.
           </p>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {THEME_CARDS.map((card) => {
             const active = theme === card.id;
             return (
@@ -72,9 +65,9 @@ export function SettingsView() {
                 key={card.id}
                 type="button"
                 onClick={() => setTheme(card.id)}
-                className={`text-left p-3 rounded-xl border transition-colors cursor-pointer ${
+                className={`text-left p-3 rounded-xl border cursor-pointer ${
                   active
-                    ? 'border-blue-500 dark:border-emerald-500/60 bg-slate-900/[0.03] dark:bg-white/[0.04]'
+                    ? 'border-blue-600 dark:border-blue-500 bg-blue-500/[0.06] dark:bg-blue-500/[0.1]'
                     : 'aero-border hover:bg-slate-900/[0.02] dark:hover:bg-white/[0.02]'
                 }`}
               >
@@ -91,18 +84,18 @@ export function SettingsView() {
       </section>
 
       <section className="surface-card rounded-xl p-5 space-y-4">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Scanning</h2>
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Pemindaian (Scan)</h2>
 
         <ToggleSwitch
-          label="Include hidden files and folders"
-          description="Show system and hidden items during drive scans."
+          label="Sertakan file & folder tersembunyi"
+          description="Menampilkan item sistem dan tersembunyi saat scan drive."
           checked={scanOptions.includeHidden}
           onChange={(v) => updateScanOptions({ includeHidden: v })}
         />
 
         <ToggleSwitch
-          label="Avoid double-counting linked files"
-          description="Turn off for slightly faster scans on very large drives."
+          label="Hindari hitung ganda pada hard-link"
+          description="Matikan untuk scan sedikit lebih cepat pada drive sangat besar."
           checked={scanOptions.detectHardlinks}
           onChange={(v) => updateScanOptions({ detectHardlinks: v })}
         />
@@ -110,10 +103,10 @@ export function SettingsView() {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div>
             <div className="text-[13px] font-medium text-slate-900 dark:text-slate-100">
-              Scan speed
+              Kecepatan scan
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400">
-              Choose how many folders to scan at once.
+              Jumlah thread pemindai yang berjalan bersamaan.
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -123,7 +116,7 @@ export function SettingsView() {
                   key={p.label}
                   type="button"
                   onClick={() => updateScanOptions({ maxWorkers: p.workers })}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer ${
                     scanOptions.maxWorkers === p.workers
                       ? 'bg-white dark:bg-[#1C2330] text-slate-900 dark:text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
@@ -136,7 +129,7 @@ export function SettingsView() {
             <div className="inline-flex items-center gap-1 rounded-lg surface-recessed px-1.5 py-1">
               <button
                 type="button"
-                aria-label="Decrease scan workers"
+                aria-label="Kurangi worker scan"
                 onClick={() => updateScanOptions({ maxWorkers: scanOptions.maxWorkers - 1 })}
                 className="p-1 rounded hover:bg-slate-200 dark:hover:bg-white/[0.08] cursor-pointer"
               >
@@ -147,7 +140,7 @@ export function SettingsView() {
               </span>
               <button
                 type="button"
-                aria-label="Increase scan workers"
+                aria-label="Tambah worker scan"
                 onClick={() => updateScanOptions({ maxWorkers: scanOptions.maxWorkers + 1 })}
                 className="p-1 rounded hover:bg-slate-200 dark:hover:bg-white/[0.08] cursor-pointer"
               >
@@ -159,10 +152,10 @@ export function SettingsView() {
 
         <div className="flex items-center justify-between pt-2 border-t border-slate-900/[0.06] dark:border-white/[0.06] text-xs">
           <span className="text-slate-700 dark:text-slate-300 font-medium">
-            Skip system shortcuts &amp; links
+            Lewati shortcut &amp; tautan sistem (reparse point)
           </span>
           <span className="text-slate-500 dark:text-slate-400">
-            Always on to prevent scan loops
+            Selalu aktif demi mencegah loop scan
           </span>
         </div>
       </section>
@@ -170,19 +163,22 @@ export function SettingsView() {
       <section className="surface-card rounded-xl p-5 space-y-4">
         <h2 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
           <Shield className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          Privacy
+          Privasi &amp; Hak Akses
         </h2>
 
         <ToggleSwitch
-          label="Hide username in exported reports"
-          description="Replaces your Windows account name when saving local reports."
+          label="Sembunyikan nama pengguna di laporan ekspor"
+          description="Menyamarkan nama akun Windows Anda saat menyimpan laporan lokal."
           checked={redactUsernameInExports}
           onChange={setRedactUsernameInExports}
         />
 
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          AeroDisk runs completely offline on your device without telemetry, cloud sync, or
-          administrator privileges.
+        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          AeroDisk bekerja <strong>offline secara default</strong> tanpa telemetri atau sinkronisasi
+          cloud; koneksi internet hanya digunakan saat Anda menekan <strong>Cek Update</strong> di
+          halaman Tentang (menghubungi GitHub Releases). Pemindaian dan Jelajah Folder berjalan tanpa
+          hak Administrator — permintaan UAC hanya muncul saat menjalankan fitur{' '}
+          <strong>System Optimizer</strong> atau <strong>System Repair</strong> tingkat sistem.
         </p>
       </section>
     </div>
